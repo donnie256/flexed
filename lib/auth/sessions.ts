@@ -91,6 +91,10 @@ export const getCurrentStudent = cache(async () => {
   return {
     ...session.student,
     flexBalance: Number(session.student.flexBalance),
+    sendingLimit:
+      session.student.sendingLimit === null
+        ? null
+        : Number(session.student.sendingLimit),
   };
 });
 

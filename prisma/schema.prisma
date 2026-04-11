@@ -8,17 +8,20 @@ datasource db {
 }
 
 model Student {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  schoolName   String    @map("school_name")
-  firstName    String    @map("first_name")
-  lastName     String    @map("last_name")
-  mealPlanType String    @map("meal_plan_type")
-  flexBalance  Decimal   @map("flex_balance") @db.Decimal(10, 2)
-  duoEnabled   Boolean   @default(true) @map("duo_enabled")
-  status       String
-  createdAt    DateTime  @default(now()) @map("created_at")
-  sessions     Session[]
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  schoolName          String    @map("school_name")
+  firstName           String    @map("first_name")
+  lastName            String    @map("last_name")
+  mealPlanType        String    @map("meal_plan_type")
+  flexBalance         Decimal   @map("flex_balance") @db.Decimal(10, 2)
+  duoEnabled          Boolean   @default(true) @map("duo_enabled")
+  status              String
+  onboardingCompleted Boolean   @default(false) @map("onboarding_completed")
+  pinHash             String?   @map("pin_hash")
+  sendingLimit        Decimal?  @map("sending_limit") @db.Decimal(10, 2)
+  createdAt           DateTime  @default(now()) @map("created_at")
+  sessions            Session[]
 
   @@index([schoolName])
   @@map("students")

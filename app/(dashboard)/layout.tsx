@@ -12,5 +12,9 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  if (!student.onboardingCompleted) {
+    redirect("/onboarding");
+  }
+
   return children;
 }

@@ -13,6 +13,9 @@ const students = [
     flexBalance: 425.5,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-002",
@@ -24,6 +27,9 @@ const students = [
     flexBalance: 310.25,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-003",
@@ -35,6 +41,9 @@ const students = [
     flexBalance: 188.75,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-004",
@@ -46,6 +55,9 @@ const students = [
     flexBalance: 512.0,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-005",
@@ -57,6 +69,9 @@ const students = [
     flexBalance: 276.4,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-006",
@@ -68,6 +83,9 @@ const students = [
     flexBalance: 140.9,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-007",
@@ -79,6 +97,9 @@ const students = [
     flexBalance: 601.32,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-008",
@@ -90,6 +111,9 @@ const students = [
     flexBalance: 289.55,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-009",
@@ -101,6 +125,9 @@ const students = [
     flexBalance: 97.3,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
   {
     id: "usd-student-010",
@@ -112,6 +139,9 @@ const students = [
     flexBalance: 470.85,
     duoEnabled: true,
     status: "active",
+    onboardingCompleted: false,
+    pinHash: null,
+    sendingLimit: null,
   },
 ];
 
