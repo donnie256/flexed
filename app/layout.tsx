@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,7 +6,7 @@ export const metadata: Metadata = {
     default: "FLEXED",
     template: "%s | FLEXED",
   },
-  description: "University currency sharing and budgeting platform.",
+  description: "University meal plan sharing and budgeting platform.",
 };
 
 export default function RootLayout({
@@ -18,7 +17,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full bg-slate-50 text-slate-950 antialiased">
-        <ClerkProvider>{children}</ClerkProvider>
+        {children}
       </body>
     </html>
   );
