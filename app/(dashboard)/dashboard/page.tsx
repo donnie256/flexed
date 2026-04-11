@@ -1,20 +1,65 @@
-export default function DashboardPage() {
+import { logoutAction } from "@/lib/auth/actions";
+import { getCurrentStudent } from "@/lib/auth/sessions";
+
+export default async function DashboardPage() {
+  const student = await getCurrentStudent();
+
+  if (!student) {
+    return null;
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-16">
-      <section className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-10 shadow-sm">
-        <div className="space-y-3">
-          <p className="text-sm font-medium tracking-[0.24em] text-slate-500 uppercase">
-            Dashboard
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-            Dashboard Placeholder
-          </h1>
-          <p className="text-base leading-7 text-slate-600">
-            Shared balances, activity feeds, and budgeting tools will be added
-            here in future iterations.
-          </p>
-        </div>
+    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-6 py-12">
+      <header className="space-y-2">
+        <p className="text-sm font-medium tracking-wide text-slate-500 uppercase">
+          FLEXED Demo Dashboard
+        </p>
+        <h1 className="text-3xl font-semibold text-slate-950">
+          Welcome, {student.firstName}
+        </h1>
+        <p className="text-sm text-slate-600">
+          This page is intentionally minimal and only exists to verify the auth
+          flow.
+        </p>
+      </header>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-6">
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Name</dt>
+            <dd className="text-base text-slate-950">
+              {student.firstName} {student.lastName}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">School</dt>
+            <dd className="text-base text-slate-950">{student.schoolName}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Meal Plan</dt>
+            <dd className="text-base text-slate-950">{student.mealPlanType}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Flex Balance</dt>
+            <dd className="text-base text-slate-950">
+              ${student.flexBalance.toFixed(2)}
+            </dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-sm font-medium text-slate-500">Email</dt>
+            <dd className="text-base text-slate-950">{student.email}</dd>
+          </div>
+        </dl>
       </section>
+
+      <form action={logoutAction}>
+        <button
+          type="submit"
+          className="inline-flex w-fit items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900"
+        >
+          Log out
+        </button>
+      </form>
     </main>
   );
 }
