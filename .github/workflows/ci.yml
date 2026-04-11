@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholder values so Prisma/Next can build without real secrets.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/flexed?schema=public
+      SESSION_SECRET: ci-session-secret
+
+    steps:
+      # Pull the PR code into the runner.
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # Use the latest Node.js LTS release and enable npm cache.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      # Install project dependencies.
+      - name: Install dependencies
+        run: npm install
+
+      # Detect whether Prisma is part of this project.
+      - name: Detect Prisma
+        id: prisma
+        shell: bash
+        run: |
+          if node -e "const pkg=require('./package.json'); const deps={...(pkg.dependencies||{}), ...(pkg.devDependencies||{})}; process.exit(deps.prisma || deps['@prisma/client'] ? 0 : 1)"; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Generate the Prisma client when Prisma is installed.
+      - name: Generate Prisma client
+        if: steps.prisma.outputs.installed == 'true'
+        run: npx prisma generate
+
+      # Build the app. If this fails, the workflow fails.
+      - name: Build
+        run: npm run build
+
+      # Detect whether the repo defines a test script.
+      - name: Detect test script
+        id: tests
+        shell: bash
+        run: |
+          if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts && pkg.scripts.test ? 0 : 1)"; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Run tests only when a test script exists.
+      - name: Run tests
+        if: steps.tests.outputs.present == 'true'
+        run: npm test
