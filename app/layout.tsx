@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     default: "FLEXED",
     template: "%s | FLEXED",
   },
-  description: "University currency sharing and budgeting platform.",
+  description: "University meal plan sharing and budgeting platform.",
 };
 
 export default function RootLayout({
