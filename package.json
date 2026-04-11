@@ -12,8 +12,10 @@
     "prisma:generate": "prisma generate"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.0.12",
     "@prisma/client": "^6.16.2",
+    "@supabase/ssr": "^0.10.2",
+    "@supabase/supabase-js": "^2.103.0",
+    "bcryptjs": "^3.0.3",
     "next": "16.2.3",
     "react": "19.2.4",
     "react-dom": "19.2.4"
@@ -30,6 +32,22 @@
     "prettier-plugin-tailwindcss": "^0.7.2",
     "prisma": "^6.16.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
-  }
+    "typescript": "^5.9.3"
+  },
+  "description": "FLEXED is a university currency sharing and budgeting platform. This repository contains a production-ready full-stack scaffold built for a team to start shipping features on top of a clean Next.js foundation.",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/donnie256/flexed.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/donnie256/flexed/issues"
+  },
+  "homepage": "https://github.com/donnie256/flexed#readme"
 }
