@@ -7,7 +7,7 @@ export default async function LoginPage() {
   const student = await getCurrentStudent();
 
   if (student) {
-    redirect("/dashboard");
+    redirect(student.onboardingCompleted ? "/dashboard" : "/onboarding");
   }
 
   const schools = getUSUniversities().map((school) => ({

@@ -9,7 +9,7 @@ export default async function DuoPage() {
   const student = await getCurrentStudent();
 
   if (student) {
-    redirect("/dashboard");
+    redirect(student.onboardingCompleted ? "/dashboard" : "/onboarding");
   }
 
   const pendingDuoState = await readPendingDuoState();

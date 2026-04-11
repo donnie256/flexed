@@ -4,5 +4,9 @@ import { getCurrentStudent } from "@/lib/auth/sessions";
 export default async function HomePage() {
   const student = await getCurrentStudent();
 
-  redirect(student ? "/dashboard" : "/login");
+  if (!student) {
+    redirect("/login");
+  }
+
+  redirect(student.onboardingCompleted ? "/dashboard" : "/onboarding");
 }
