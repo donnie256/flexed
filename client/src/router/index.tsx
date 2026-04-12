@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
 import { ActivityPage } from "../pages/ActivityPage";
 import { AuthErrorPage } from "../pages/AuthErrorPage";
 import { ChangePinPage } from "../pages/ChangePinPage";
@@ -25,7 +26,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {
@@ -47,7 +48,7 @@ function RedirectIfAuthed({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (student) {
@@ -70,7 +71,7 @@ function RequireSession({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {
@@ -92,7 +93,7 @@ function RootRedirect() {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {

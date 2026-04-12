@@ -38,7 +38,7 @@ export function ChangePinPage() {
         setDuoVerified(true);
         setStep("pin");
       }, 600);
-    }, 3000);
+    }, 5000);
 
     return () => {
       clearTimeout(approveTimer);

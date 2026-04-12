@@ -5,9 +5,10 @@ type SendingLimitStepProps = {
   onBack?: () => void;
   onComplete: (limit: number) => void;
   onSkip?: () => void;
+  currentBalance?: number | null;
 };
 
-const LIMIT_OPTIONS = [50, 100, 250, 500] as const;
+const LIMIT_OPTIONS = [25, 50, 75, 100] as const;
 const MIN_LIMIT = 10;
 const MAX_LIMIT = 5000;
 
@@ -27,6 +28,7 @@ export function SendingLimitStep({
   onBack,
   onComplete,
   onSkip,
+  currentBalance,
 }: SendingLimitStepProps) {
   const inputId = useId();
   const [selectedLimit, setSelectedLimit] = useState<number | null>(100);
@@ -72,41 +74,50 @@ export function SendingLimitStep({
 
   return (
     <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-      {/* Preset options */}
-      <div className="grid grid-cols-2 gap-2">
-        {LIMIT_OPTIONS.map((limit) => {
-          const isSelected =
-            customLimit.length === 0 && selectedLimit === limit;
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            Choose a daily limit
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pick a cap for how much you can send in one day.
+          </p>
+        </div>
 
-          return (
-            <button
-              key={limit}
-              type="button"
-              onClick={() => handlePresetSelect(limit)}
-              className={`rounded-xl border p-3 text-left transition-colors ${
-                isSelected
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-background/60 text-foreground hover:border-primary/50"
-              }`}
-            >
-              <span className="block text-[10px] font-semibold uppercase tracking-wider opacity-70">
-                Daily cap
-              </span>
-              <span className="mt-1 block text-xl font-bold">
-                {formatCurrency(limit)}
-              </span>
-            </button>
-          );
-        })}
+        <div className="grid grid-cols-2 gap-2">
+          {LIMIT_OPTIONS.map((limit) => {
+            const isSelected =
+              customLimit.length === 0 && selectedLimit === limit;
+
+            return (
+              <button
+                key={limit}
+                type="button"
+                onClick={() => handlePresetSelect(limit)}
+                className={`rounded-2xl border p-4 text-left transition-colors ${
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background/60 text-foreground hover:border-primary/50"
+                }`}
+              >
+                <span className="block text-[10px] font-semibold uppercase tracking-wider opacity-70">
+                  Daily cap
+                </span>
+                <span className="mt-1 block text-2xl font-bold">
+                  {formatCurrency(limit)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Custom input */}
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor={inputId}
           className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
-          Custom sending limit
+          Or enter a custom amount
         </label>
         <div className="flex items-center gap-2 rounded-xl border border-border bg-background/60 px-4 py-3 focus-within:border-primary">
           <span className="text-sm font-semibold text-muted-foreground">$</span>
@@ -117,7 +128,7 @@ export function SendingLimitStep({
             autoComplete="off"
             value={customLimit}
             onChange={(event) => handleCustomChange(event.target.value)}
-            placeholder="Enter amount"
+            placeholder="Custom daily limit"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
             aria-invalid={showMinError || showMaxError}
             aria-describedby={
@@ -140,16 +151,13 @@ export function SendingLimitStep({
           </p>
         ) : (
           <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
-            Pick a preset or enter a custom daily sending cap between{" "}
-            {formatCurrency(MIN_LIMIT)} and {formatCurrency(MAX_LIMIT)}.
+            Enter any amount between {formatCurrency(5)} and{" "}
+            {currentBalance !== null && currentBalance !== undefined
+              ? formatCurrency(currentBalance)
+              : "your current balance"}
+            .
           </p>
         )}
-      </div>
-
-      {/* Info note */}
-      <div className="rounded-xl bg-secondary/30 px-4 py-3 text-xs leading-5 text-muted-foreground">
-        Your sending limit helps protect your account while keeping transfers
-        predictable. You can adjust this anytime in settings.
       </div>
 
       {/* Actions */}

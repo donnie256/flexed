@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DuoClient } from "../components/DuoClient";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { PageIntro } from "../components/ui/PageIntro";
 import { api, ApiError } from "../lib/api";
@@ -41,8 +42,12 @@ export function DuoPage() {
       });
   }, [navigate]);
 
-  if (state.status === "loading" || state.status === "error") {
-    return null;
+  if (state.status === "loading") {
+    return <LoadingScreen variant="content" />;
+  }
+
+  if (state.status === "error") {
+    return <LoadingScreen variant="content" />;
   }
 
   return (

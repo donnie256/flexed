@@ -22,12 +22,14 @@ export function LoginForm({ schools }: LoginFormProps) {
   const [selectedSchoolName, setSelectedSchoolName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const selectedSchool = useMemo(
+    () => schools.find((school) => school.name === selectedSchoolName) ?? null,
+    [schools, selectedSchoolName],
+  );
+
   const emailPlaceholder = useMemo(() => {
-    return (
-      schools.find((school) => school.name === selectedSchoolName)
-        ?.domainExample ?? "name@school.edu"
-    );
-  }, [schools, selectedSchoolName]);
+    return selectedSchool?.domainExample ?? "name@school.edu";
+  }, [selectedSchool]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,48 +67,49 @@ export function LoginForm({ schools }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="schoolName"
-          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          School
-        </label>
-        <input
-          id="schoolName"
-          name="schoolName"
-          type="text"
-          list="us-schools"
-          value={selectedSchoolName}
-          onChange={(event) => setSelectedSchoolName(event.target.value)}
-          placeholder="Start typing your school name"
-          className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-          required
-        />
-        <datalist id="us-schools">
-          {schools.map((school) => (
-            <option key={school.name} value={school.name} />
-          ))}
-        </datalist>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="email"
-          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          School Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder={emailPlaceholder}
-          className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-          required
-        />
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="schoolName"
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          >
+            School
+          </label>
+          <input
+            id="schoolName"
+            name="schoolName"
+            type="text"
+            list="us-schools"
+            value={selectedSchoolName}
+            onChange={(event) => setSelectedSchoolName(event.target.value)}
+            placeholder="Start typing your school name"
+            className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            required
+          />
+          <datalist id="us-schools">
+            {schools.map((school) => (
+              <option key={school.name} value={school.name} />
+            ))}
+          </datalist>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="email"
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          >
+            School Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder={emailPlaceholder}
+            className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            required
+          />
+        </div>
       </div>
 
       <Button

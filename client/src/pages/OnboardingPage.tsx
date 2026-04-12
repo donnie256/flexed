@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { PinStep } from "../components/PinStep";
 import { SendingLimitStep } from "../components/SendingLimitStep";
 import { MobileLayout } from "../components/layout/MobileLayout";
+import { OnboardingSkeleton } from "../components/ui/OnboardingSkeleton";
 import { PageIntro } from "../components/ui/PageIntro";
 import { StateNotice } from "../components/ui/StateNotice";
 import { SurfaceCard } from "../components/ui/SurfaceCard";
@@ -12,7 +13,7 @@ import { useAuth } from "../context/AuthContext";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
-  const { refresh } = useAuth();
+  const { refresh, student } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [sendingLimit, setSendingLimit] = useState<number | null>(null);
   const [isComplete, setIsComplete] = useState(false);
@@ -68,7 +69,11 @@ export function OnboardingPage() {
       : "Your PIN is set. You can configure a sending limit anytime in settings."
     : currentStep === 1
       ? "Choose a 4-digit PIN you'll use to approve transfers and sensitive account actions."
-      : "Define how much can be sent in a day so your account stays secure and predictable.";
+      : "Set a daily sending cap now, or skip and change it later.";
+
+  if (isPending) {
+    return <OnboardingSkeleton />;
+  }
 
   return (
     <MobileLayout>
@@ -88,7 +93,7 @@ export function OnboardingPage() {
           ) : !isComplete && currentStep === 2 ? (
             <>
               <SendingLimitStep
-                onBack={() => setCurrentStep(1)}
+                currentBalance={student?.flexBalance ?? null}
                 onComplete={(limit) => void completeFlow(limit)}
                 onSkip={() => void completeFlow(null)}
               />
@@ -109,11 +114,6 @@ export function OnboardingPage() {
             </div>
           )}
 
-          {isPending && (
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Saving...
-            </p>
-          )}
         </SurfaceCard>
       </div>
     </MobileLayout>
