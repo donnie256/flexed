@@ -163,7 +163,7 @@ export function AppRouter() {
         path="/request"
         element={
           <RequireAuth>
-            <RequestPage />
+            <SendPage />
           </RequireAuth>
         }
       />

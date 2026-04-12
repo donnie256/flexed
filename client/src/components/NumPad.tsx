@@ -32,12 +32,12 @@ export function NumPad({ value, onChange, maxValue }: NumPadProps) {
   };
 
   return (
-    <div className="grid grid-cols-3 gap-2 px-6">
+    <div className="mx-auto grid w-full max-w-md grid-cols-3 gap-2">
       {keys.map((key) => (
         <button
           key={key}
           onClick={() => handlePress(key)}
-          className="h-14 rounded-xl bg-card text-foreground text-xl font-semibold flex items-center justify-center active:bg-secondary active:scale-95 transition-all duration-100"
+          className="flex h-14 items-center justify-center rounded-xl bg-card text-xl font-semibold text-foreground transition-all duration-100 active:scale-95 active:bg-secondary sm:h-16"
         >
           {key === "del" ? <Delete className="w-5 h-5" /> : key}
         </button>

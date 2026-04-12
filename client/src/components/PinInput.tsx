@@ -39,7 +39,7 @@ export function PinInput({ length = 4, onComplete, label }: PinInputProps) {
       {label && (
         <p className="text-sm text-muted-foreground font-medium">{label}</p>
       )}
-      <div className="flex gap-3">
+      <div className="flex gap-3 sm:gap-4">
         {values.map((v, i) => (
           <input
             key={i}
@@ -52,7 +52,7 @@ export function PinInput({ length = 4, onComplete, label }: PinInputProps) {
             value={v}
             onChange={(e) => handleChange(i, e.target.value)}
             onKeyDown={(e) => handleKeyDown(i, e)}
-            className="w-12 h-14 text-center text-xl font-bold bg-card border-2 border-border rounded-xl focus:border-primary focus:outline-none transition-colors"
+            className="h-14 w-12 rounded-xl border-2 border-border bg-card text-center text-xl font-bold transition-colors focus:border-primary focus:outline-none sm:h-16 sm:w-14"
           />
         ))}
       </div>

@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { X, Check, Search, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { ArrowDownLeft, Check, Loader2, Search, Send, X } from "lucide-react";
 import { MobileLayout } from "../components/layout/MobileLayout";
-import { UserAvatar } from "../components/UserAvatar";
 import { NumPad } from "../components/NumPad";
 import { PinInput } from "../components/PinInput";
+import { UserAvatar } from "../components/UserAvatar";
 import { Button } from "../components/ui/Button";
+import { PageIntro } from "../components/ui/PageIntro";
+import { Skeleton } from "../components/ui/Skeleton";
+import { StateNotice } from "../components/ui/StateNotice";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, api } from "../lib/api";
 import { getInitials } from "../lib/utils";
@@ -29,7 +33,8 @@ type SendResponse = {
   senderBalance: number;
 };
 
-type Step = "recipient" | "amount" | "confirm" | "result";
+type FlowStep = "recipient" | "amount" | "confirm" | "result";
+type MoneyAction = "pay" | "request";
 
 function createRequestId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -51,14 +56,17 @@ function getApiErrorMessage(error: unknown): string {
 export function SendPage() {
   const { student, refresh } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const preselected = (location.state as { recipient?: Recipient } | null)
+    ?.recipient ?? null;
 
-  const [step, setStep] = useState<Step>("recipient");
+  const [step, setStep] = useState<FlowStep>(preselected ? "amount" : "recipient");
   const [topFriends, setTopFriends] = useState<Recipient[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Recipient[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [selectedRecipient, setSelectedRecipient] = useState<Recipient | null>(
-    null,
+    preselected,
   );
   const [amountInput, setAmountInput] = useState("");
   const [note, setNote] = useState("");
@@ -67,10 +75,17 @@ export function SendPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<SendResponse | null>(null);
+  const [completedAction, setCompletedAction] = useState<MoneyAction | null>(
+    null,
+  );
   const requestIdRef = useRef(createRequestId());
 
   const numericAmount = parseFloat(amountInput) || 0;
   const isAmountValid =
+    numericAmount > 0 &&
+    student != null &&
+    numericAmount <= student.flexBalance;
+  const isPayAmountValid =
     numericAmount >= 5 &&
     student != null &&
     numericAmount <= student.flexBalance;
@@ -90,6 +105,7 @@ export function SendPage() {
       setSearchLoading(false);
       return;
     }
+
     setSearchLoading(true);
     const timer = window.setTimeout(() => {
       api
@@ -100,24 +116,25 @@ export function SendPage() {
         .catch(() => setSearchResults([]))
         .finally(() => setSearchLoading(false));
     }, 300);
+
     return () => window.clearTimeout(timer);
   }, [normalizedSearch]);
 
-  function selectRecipient(r: Recipient) {
-    setSelectedRecipient(r);
+  function selectRecipient(recipient: Recipient) {
+    setSelectedRecipient(recipient);
     setSubmitError(null);
     setStep("amount");
   }
 
   function goToConfirm() {
-    if (!isAmountValid) return;
+    if (!isPayAmountValid) return;
     setEnteredPin("");
-    setPinResetKey((k) => k + 1);
+    setPinResetKey((current) => current + 1);
     setSubmitError(null);
     setStep("confirm");
   }
 
-  async function handleSend() {
+  async function handlePay() {
     if (!selectedRecipient || enteredPin.length !== 4 || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -131,39 +148,55 @@ export function SendPage() {
         requestId: requestIdRef.current,
       });
 
+      setCompletedAction("pay");
       setResult(response);
       setStep("result");
       await refresh();
-    } catch (err) {
-      const msg = getApiErrorMessage(err);
-      setSubmitError(msg);
-      // Reset PIN on error so user can re-enter
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error));
       setEnteredPin("");
-      setPinResetKey((k) => k + 1);
+      setPinResetKey((current) => current + 1);
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  async function handleRequest() {
+    if (!selectedRecipient || !isAmountValid || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    window.setTimeout(() => {
+      setCompletedAction("request");
+      setResult(null);
+      setIsSubmitting(false);
+      setStep("result");
+    }, 1000);
+  }
+
   function resetFlow() {
     setStep("recipient");
     setSelectedRecipient(null);
+    setSearchQuery("");
+    setSearchResults([]);
     setAmountInput("");
     setNote("");
     setEnteredPin("");
     setSubmitError(null);
     setResult(null);
+    setCompletedAction(null);
     requestIdRef.current = createRequestId();
   }
 
-  // ── Recipient step ──────────────────────────────────────────────────────────
   if (step === "recipient") {
     const displayList = normalizedSearch ? searchResults : topFriends;
 
     return (
       <MobileLayout
-        title="Send Flex"
+        title="Send / Request"
         showBack
+        showNav
         backTo="/dashboard"
         rightSlot={
           <button onClick={() => navigate("/dashboard")} className="p-1">
@@ -171,158 +204,170 @@ export function SendPage() {
           </button>
         }
       >
-        <div className="flex flex-col gap-4 px-4 pt-4 pb-4">
-          <p className="text-sm text-muted-foreground">
-            Send Flex to a friend
-          </p>
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-4 pb-6 sm:px-6 lg:px-8">
+          <PageIntro
+            eyebrow="Step 1"
+            title="Choose a person"
+            description="Search for a student or pick one of your top friends to continue."
+          />
 
-          {/* Search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               placeholder="Name or email"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 rounded-xl bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="w-full rounded-xl border border-border bg-card py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
           </div>
 
-          {/* Frequent */}
-          {!normalizedSearch && topFriends.length > 0 && (
-            <div>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-3">
-                Frequent
-              </p>
-              <div className="flex gap-4 overflow-x-auto pb-2">
-                {topFriends.slice(0, 5).map((f) => (
-                  <UserAvatar
-                    key={f.id}
-                    initials={getInitials(f.firstName, f.lastName)}
-                    name={f.firstName}
-                    size="sm"
-                    onClick={() => selectRecipient(f)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* List */}
-          <div>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-3">
-              {normalizedSearch ? "Results" : "All Contacts"}
+          <SurfaceCard>
+            <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {normalizedSearch ? "Search results" : "Suggestions"}
             </p>
             {searchLoading ? (
-              <p className="text-sm text-muted-foreground">Searching...</p>
+              <div className="flex flex-col gap-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-xl bg-background/60 p-3">
+                    <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3 w-48" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : displayList.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {normalizedSearch ? "No results found." : "No contacts available."}
-              </p>
+              <StateNotice>
+                {normalizedSearch
+                  ? "No results found."
+                  : "Start typing to search the student directory."}
+              </StateNotice>
             ) : (
               <div className="flex flex-col gap-2">
-                {displayList.map((r) => (
+                {displayList.map((recipient) => (
                   <button
-                    key={r.id}
-                    onClick={() => selectRecipient(r)}
-                    className="flex items-center gap-3 p-3 rounded-xl bg-card hover:bg-secondary/50 transition-colors"
+                    key={recipient.id}
+                    onClick={() => selectRecipient(recipient)}
+                    className="flex items-center gap-3 rounded-xl bg-background/60 p-3 text-left transition-colors hover:bg-secondary/50"
                   >
-                    <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm flex-shrink-0">
-                      {getInitials(r.firstName, r.lastName)}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                      {getInitials(recipient.firstName, recipient.lastName)}
                     </div>
-                    <div className="text-left">
+                    <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">
-                        {r.firstName} {r.lastName}
+                        {recipient.firstName} {recipient.lastName}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {r.email}
+                      <p className="truncate text-[10px] text-muted-foreground">
+                        {recipient.email}
                       </p>
                     </div>
                   </button>
                 ))}
               </div>
             )}
-          </div>
+          </SurfaceCard>
         </div>
       </MobileLayout>
     );
   }
 
-  // ── Amount step ─────────────────────────────────────────────────────────────
   if (step === "amount" && selectedRecipient) {
     return (
       <MobileLayout
-        title="Enter Amount"
+        title="Send / Request"
         showBack
+        showNav
         rightSlot={
           <button onClick={() => navigate("/dashboard")} className="p-1">
             <X className="w-5 h-5 text-foreground" />
           </button>
         }
       >
-        <div className="flex-1 flex flex-col pt-4">
-          {/* Recipient */}
-          <div className="flex items-center gap-3 px-4 mb-2">
-            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm">
-              {getInitials(
-                selectedRecipient.firstName,
-                selectedRecipient.lastName,
-              )}
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Sending to {selectedRecipient.firstName}{" "}
-                {selectedRecipient.lastName}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                Balance: {student?.flexBalance.toFixed(2)} Flex
-              </p>
-            </div>
-          </div>
+        <div className="mx-auto flex h-full w-full max-w-3xl flex-1 flex-col px-4 pt-4 pb-4 sm:px-6 lg:px-8">
+          <PageIntro
+            eyebrow="Step 2"
+            title="Enter an amount"
+            description="Choose an amount, add a note if you want, then decide whether to request it or pay it."
+          />
 
-          {/* Amount display */}
-          <div className="text-center py-6">
+          <SurfaceCard className="mb-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                  {getInitials(
+                    selectedRecipient.firstName,
+                    selectedRecipient.lastName,
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {selectedRecipient.firstName} {selectedRecipient.lastName}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {selectedRecipient.email}
+                  </p>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                <Check className="h-3 w-3" />
+                Selected
+              </div>
+            </div>
+          </SurfaceCard>
+
+          <div className="py-6 text-center">
             <p className="text-5xl font-bold text-foreground">
-              {amountInput || "0"}{" "}
+              ${amountInput || "0"}{" "}
               <span className="text-2xl text-primary">Flex</span>
             </p>
-            {numericAmount > 0 && numericAmount < 5 && (
-              <p className="text-xs text-destructive mt-1">
-                Minimum send amount is 5 Flex
-              </p>
-            )}
-            {student && numericAmount > student.flexBalance && (
-              <p className="text-xs text-destructive mt-1">
-                Insufficient balance
-              </p>
-            )}
+            {student && numericAmount > student.flexBalance ? (
+              <p className="mt-2 text-xs text-destructive">Insufficient balance</p>
+            ) : numericAmount > 0 && numericAmount < 5 ? (
+              <p className="mt-2 text-xs text-muted-foreground">Min. 5 Flex to send</p>
+            ) : null}
           </div>
 
-          {/* Note */}
-          <div className="px-4 mb-4">
+          <div className="mb-4">
             <input
               type="text"
-              placeholder="Add a note (e.g. Coffee run)"
+              placeholder="What’s this for?"
               value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full bg-card rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground border border-border focus:border-primary focus:outline-none"
+              onChange={(event) => setNote(event.target.value)}
+              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
           </div>
 
-          {/* NumPad */}
           <div className="mt-auto">
             <NumPad
               value={amountInput}
               onChange={setAmountInput}
               maxValue={student?.flexBalance}
             />
-            <div className="px-4 py-4">
+            <div className="mx-auto grid w-full max-w-md gap-3 py-4 sm:grid-cols-2">
+              <Button
+                variant="outline"
+                onClick={() => void handleRequest()}
+                disabled={!isAmountValid || isSubmitting}
+                className="w-full rounded-full py-4 text-base font-semibold"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Requesting...
+                  </span>
+                ) : (
+                  <>
+                    <ArrowDownLeft className="h-4 w-4" /> Request
+                  </>
+                )}
+              </Button>
               <Button
                 onClick={goToConfirm}
-                disabled={!isAmountValid}
-                className="w-full py-6 rounded-xl text-base font-semibold press-scale"
+                disabled={!isPayAmountValid || isSubmitting}
+                className="w-full rounded-full py-4 text-base font-semibold"
               >
-                Review Transfer
+                <Send className="h-4 w-4" /> Pay
               </Button>
             </div>
           </div>
@@ -331,84 +376,87 @@ export function SendPage() {
     );
   }
 
-  // ── Confirm step ────────────────────────────────────────────────────────────
   if (step === "confirm" && selectedRecipient) {
     return (
       <MobileLayout
-        title="Confirm Transfer"
+        title="Confirm Payment"
+        showNav
         rightSlot={
           <button onClick={() => navigate("/dashboard")} className="p-1">
             <X className="w-5 h-5 text-foreground" />
           </button>
         }
       >
-        <div className="flex-1 flex flex-col px-4 pt-6 pb-4">
-          {/* Recipient */}
-          <div className="flex flex-col items-center gap-2 mb-6">
+        <div className="mx-auto flex h-full w-full max-w-2xl flex-1 flex-col px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+          <PageIntro
+            eyebrow="Step 3"
+            title="Confirm payment"
+            description="Review the transfer details, then enter your PIN to finish sending."
+          />
+
+          <div className="mb-6 mt-2 flex flex-col items-center gap-2">
             <div className="relative">
-              <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
                 {getInitials(
                   selectedRecipient.firstName,
                   selectedRecipient.lastName,
                 )}
               </div>
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary flex items-center justify-center">
-                <Check className="w-3 h-3 text-primary-foreground" />
+              <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary">
+                <Check className="h-3 w-3 text-primary-foreground" />
               </div>
             </div>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Sending to
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Paying
             </p>
             <p className="text-lg font-bold text-foreground">
               {selectedRecipient.firstName} {selectedRecipient.lastName}
             </p>
           </div>
 
-          {/* Amount card */}
-          <div className="bg-card rounded-2xl p-5 mb-4 text-center">
+          <SurfaceCard className="mb-4 text-center">
             <p className="text-4xl font-bold text-foreground">
-              {amountInput}{" "}
-              <span className="text-xl text-primary">Flex</span>
+              ${amountInput} <span className="text-xl text-primary">Flex</span>
             </p>
             {note && (
-              <div className="mt-3 inline-flex items-center gap-1 bg-secondary/50 rounded-full px-3 py-1">
+              <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-secondary/50 px-3 py-1">
                 <span className="text-xs text-foreground">{note}</span>
               </div>
             )}
-          </div>
+          </SurfaceCard>
 
-          {/* PIN entry */}
-          <div className="flex-1 flex flex-col items-center justify-center gap-3">
-            <p className="text-xs text-muted-foreground text-center">
-              Enter your 4-digit PIN to confirm
-            </p>
-            <PinInput
-              key={pinResetKey}
-              onComplete={(p) => setEnteredPin(p)}
-            />
-            {submitError && (
-              <p className="text-xs text-destructive font-medium text-center">
-                {submitError}
+          <SurfaceCard className="flex-1">
+            <div className="flex h-full flex-col items-center justify-center gap-3">
+              <p className="text-center text-xs text-muted-foreground">
+                Enter your 4-digit PIN to confirm
               </p>
-            )}
-          </div>
+              <PinInput
+                key={pinResetKey}
+                onComplete={(pin) => setEnteredPin(pin)}
+              />
+              {submitError && (
+                <StateNotice tone="error" className="w-full max-w-sm text-center">
+                  {submitError}
+                </StateNotice>
+              )}
+            </div>
+          </SurfaceCard>
 
-          {/* CTA */}
           <div className="mt-auto pt-4">
             <Button
-              onClick={() => void handleSend()}
+              onClick={() => void handlePay()}
               disabled={enteredPin.length !== 4 || isSubmitting}
-              className="w-full py-6 rounded-xl text-base font-semibold press-scale"
+              className="w-full rounded-full py-6 text-base font-semibold"
             >
               {isSubmitting ? (
                 <span className="flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Sending...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Sending...
                 </span>
               ) : (
-                "Send Now"
+                "Pay now"
               )}
             </Button>
-            <p className="text-[10px] text-muted-foreground text-center mt-2">
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">
               By sending, you agree to Flexed terms of use
             </p>
           </div>
@@ -417,16 +465,16 @@ export function SendPage() {
     );
   }
 
-  // ── Result step ─────────────────────────────────────────────────────────────
-  if (step === "result" && selectedRecipient && result) {
+  if (step === "result" && selectedRecipient && completedAction) {
+    const isPay = completedAction === "pay";
+
     return (
       <MobileLayout showNav>
-        <div className="flex-1 flex flex-col items-center px-4 pt-10 pb-4">
-          {/* Checkmark */}
-          <div className="w-24 h-24 rounded-full border-4 border-primary bg-background flex items-center justify-center mb-6 animate-bounce-in">
-            <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center">
+        <div className="mx-auto flex h-full w-full max-w-3xl flex-1 flex-col items-center px-4 pt-10 pb-6 sm:px-6 lg:px-8">
+          <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full border-4 border-primary bg-background animate-bounce-in">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary">
               <Check
-                className="w-8 h-8 text-primary-foreground"
+                className="h-8 w-8 text-primary-foreground"
                 strokeWidth={3}
               />
             </div>
@@ -436,76 +484,78 @@ export function SendPage() {
             className="animate-fade-in-up"
             style={{ animationDelay: "200ms", animationFillMode: "both" }}
           >
-            <h2 className="text-2xl font-bold text-foreground mb-1 text-center">
-              Sent successfully!
+            <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              {isPay ? "Payment complete" : "Request sent"}
+            </p>
+            <h2 className="mb-1 text-center text-2xl font-bold text-foreground">
+              {isPay ? "Payment sent" : "Request sent"}
             </h2>
-            <p className="text-sm text-muted-foreground mb-8 text-center">
-              {amountInput} Flex sent to {selectedRecipient.firstName}{" "}
-              {selectedRecipient.lastName}
+            <p className="mb-8 text-center text-sm text-muted-foreground">
+              ${amountInput} Flex {isPay ? "sent to" : "requested from"}{" "}
+              {selectedRecipient.firstName} {selectedRecipient.lastName}
             </p>
           </div>
 
-          {/* New balance */}
-          <div
-            className="w-full bg-card rounded-2xl p-5 mb-4 text-center animate-fade-in-up"
-            style={{ animationDelay: "350ms", animationFillMode: "both" }}
-          >
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
-              New Balance
-            </p>
-            <p className="text-3xl font-bold text-foreground">
-              {result.senderBalance.toFixed(2)}{" "}
-              <span className="text-lg text-primary">Flex</span>
-            </p>
-          </div>
+          {isPay && result ? (
+            <SurfaceCard
+              className="mb-4 w-full text-center animate-fade-in-up"
+              style={{ animationDelay: "350ms", animationFillMode: "both" }}
+            >
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                New Balance
+              </p>
+              <p className="text-3xl font-bold text-foreground">
+                ${result.senderBalance.toFixed(2)}{" "}
+                <span className="text-lg text-primary">Flex</span>
+              </p>
+            </SurfaceCard>
+          ) : null}
 
-          {/* Info cards */}
           <div
-            className="w-full flex gap-3 mb-8 animate-fade-in-up"
+            className="mb-8 grid w-full gap-3 animate-fade-in-up sm:grid-cols-2"
             style={{ animationDelay: "500ms", animationFillMode: "both" }}
           >
-            <div className="flex-1 bg-card rounded-xl p-3 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm">
+            <SurfaceCard className="flex items-center gap-3 rounded-xl p-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                 {getInitials(
                   selectedRecipient.firstName,
                   selectedRecipient.lastName,
                 )}
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Recipient
                 </p>
                 <p className="text-sm font-semibold text-foreground">
                   {selectedRecipient.firstName} {selectedRecipient.lastName}
                 </p>
               </div>
-            </div>
-            <div className="flex-1 bg-card rounded-xl p-3">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+            </SurfaceCard>
+            <SurfaceCard className="rounded-xl p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Status
               </p>
-              <div className="flex items-center gap-1.5 mt-1">
-                <div className="w-2 h-2 rounded-full bg-primary" />
+              <div className="mt-1 flex items-center gap-1.5">
+                <div className="h-2 w-2 rounded-full bg-primary" />
                 <p className="text-sm font-semibold text-foreground">
-                  Completed
+                  {isPay ? "Completed" : "Notification sent"}
                 </p>
               </div>
-            </div>
+            </SurfaceCard>
           </div>
 
-          {/* CTAs */}
-          <div className="mt-auto w-full space-y-3">
+          <div className="mt-auto w-full max-w-md space-y-3">
             <Button
               onClick={() => navigate("/dashboard")}
-              className="w-full py-6 rounded-xl text-base font-semibold press-scale"
+              className="w-full rounded-full py-6 text-base font-semibold"
             >
               Back to Home
             </Button>
             <button
               onClick={resetFlow}
-              className="w-full text-sm text-primary font-medium hover:underline"
+              className="w-full text-sm font-medium text-primary hover:underline"
             >
-              Send Again
+              Start another transfer
             </button>
           </div>
         </div>

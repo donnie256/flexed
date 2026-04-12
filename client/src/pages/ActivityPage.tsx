@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { MobileLayout } from "../components/layout/MobileLayout";
+import { PageIntro } from "../components/ui/PageIntro";
+import { Skeleton } from "../components/ui/Skeleton";
+import { StateNotice } from "../components/ui/StateNotice";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { api } from "../lib/api";
 import { formatRelativeTime } from "../lib/utils";
 
@@ -42,10 +46,12 @@ export function ActivityPage() {
 
   return (
     <MobileLayout title="Activity" showNav>
-      <div className="flex flex-col px-4 pt-4 pb-4 gap-4">
-        <p className="text-sm text-muted-foreground">
-          Your Flex activity, organized by time
-        </p>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-4 pb-6 sm:px-6 lg:px-8">
+        <PageIntro
+          eyebrow="History"
+          title="Activity"
+          description="Review your recent sent and received Flex transfers."
+        />
 
         {/* Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -66,15 +72,31 @@ export function ActivityPage() {
 
         {/* Transaction list */}
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading activity...</p>
+          <SurfaceCard className="flex flex-col gap-2">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between rounded-xl bg-background/60 p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-3.5 w-44" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="h-4 w-16 shrink-0" />
+              </div>
+            ))}
+          </SurfaceCard>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No transactions yet.</p>
+          <StateNotice>No transactions yet.</StateNotice>
         ) : (
-          <div className="flex flex-col gap-2">
+          <SurfaceCard className="flex flex-col gap-2">
             {filtered.map((tx, i) => (
               <div
                 key={tx.id}
-                className="flex items-center justify-between bg-card rounded-xl p-3 animate-slide-up"
+                className="flex items-center justify-between rounded-xl bg-background/60 p-3 animate-slide-up"
                 style={{ animationDelay: `${i * 50}ms`, opacity: 0 }}
               >
                 <div className="flex items-center gap-3">
@@ -97,35 +119,35 @@ export function ActivityPage() {
                     tx.type === "received" ? "text-primary" : "text-foreground"
                   }`}
                 >
-                  {tx.type === "received" ? "+" : "-"}
+                  {tx.type === "received" ? "+" : "-"}$
                   {tx.amount} Flex
                 </p>
               </div>
             ))}
-          </div>
+          </SurfaceCard>
         )}
 
         {/* Summary */}
         {history.length > 0 && (
-          <div className="flex gap-3 mt-2">
-            <div className="flex-1 bg-card rounded-xl p-4 text-center">
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <SurfaceCard className="rounded-xl p-4 text-center">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
                 Flex Sent
               </p>
               <p className="text-xl font-bold text-foreground">
-                {totalSent.toFixed(2)}{" "}
+                ${totalSent.toFixed(2)}{" "}
                 <span className="text-xs text-primary">Flex</span>
               </p>
-            </div>
-            <div className="flex-1 bg-card rounded-xl p-4 text-center">
+            </SurfaceCard>
+            <SurfaceCard className="rounded-xl p-4 text-center">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
                 Flex Received
               </p>
               <p className="text-xl font-bold text-foreground">
-                {totalReceived.toFixed(2)}{" "}
+                ${totalReceived.toFixed(2)}{" "}
                 <span className="text-xs text-primary">Flex</span>
               </p>
-            </div>
+            </SurfaceCard>
           </div>
         )}
       </div>

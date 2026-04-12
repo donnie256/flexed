@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Send, ArrowDownLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { MobileLayout } from "../components/layout/MobileLayout";
-import { UserAvatar } from "../components/UserAvatar";
-import { Button } from "../components/ui/Button";
+import { PageIntro } from "../components/ui/PageIntro";
+import { Skeleton } from "../components/ui/Skeleton";
+import { StateNotice } from "../components/ui/StateNotice";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import { getInitials, formatRelativeTime } from "../lib/utils";
@@ -28,140 +30,180 @@ export function DashboardPage() {
   const { student } = useAuth();
   const navigate = useNavigate();
   const [topFriends, setTopFriends] = useState<Friend[]>([]);
+  const [friendsLoading, setFriendsLoading] = useState(true);
   const [recentActivity, setRecentActivity] = useState<HistoryEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
 
   useEffect(() => {
     api
       .get<{ friends: Friend[] }>("/api/transfers/top-friends")
       .then((d) => setTopFriends(d.friends))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setFriendsLoading(false));
 
     api
       .get<{ history: HistoryEntry[] }>("/api/transfers/history?limit=6")
       .then((d) => setRecentActivity(d.history))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setActivityLoading(false));
   }, []);
 
   if (!student) return null;
 
   return (
     <MobileLayout showNav>
-      <div className="flex flex-col gap-5 pb-4 pt-2">
-        {/* Profile balance card */}
-        <div className="mx-4 rounded-2xl bg-card shadow-sm overflow-hidden p-4 flex items-center gap-4">
-          <div className="w-[60px] h-[60px] rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl flex-shrink-0">
-            {getInitials(student.firstName, student.lastName)}
-          </div>
-          <div className="flex flex-col min-w-0">
-            <p className="text-sm font-bold text-foreground">
-              {student.firstName} {student.lastName}
-            </p>
-            <p className="text-xs text-muted-foreground">{student.schoolName}</p>
-            <p className="text-lg font-bold text-foreground mt-0.5">
-              {student.flexBalance.toFixed(2)}{" "}
-              <span className="text-sm text-primary">Flex</span>
-            </p>
-          </div>
-        </div>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-6 pt-3 sm:px-6 lg:px-8">
+        <PageIntro
+          eyebrow="Overview"
+          title={`Hi, ${student.firstName}`}
+          description="Check your balance, send Flex, and keep up with recent activity."
+        />
 
-        {/* Action buttons */}
-        <div className="flex gap-3 px-4">
-          <Button
-            onClick={() => navigate("/send")}
-            className="flex-1 py-5 rounded-xl text-sm font-semibold press-scale"
-          >
-            <Send className="w-4 h-4" /> Send Flex
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate("/request")}
-            className="flex-1 py-5 rounded-xl text-sm font-semibold press-scale"
-          >
-            <ArrowDownLeft className="w-4 h-4" /> Request
-          </Button>
-        </div>
-
-        {/* Insights banner */}
-        <div className="px-4">
-          <button
-            onClick={() => navigate("/insights")}
-            className="w-full bg-primary/10 rounded-xl p-4 text-left hover:bg-primary/20 transition-colors press-scale"
-          >
-            <p className="text-sm font-semibold text-foreground">
-              View Insights
-            </p>
-            <p className="text-xs text-muted-foreground">
-              See your spending trends and analysis
-            </p>
-          </button>
-        </div>
-
-        {/* Top friends */}
-        {topFriends.length > 0 && (
-          <div className="px-4">
-            <p className="text-sm font-semibold text-foreground mb-3">
-              Top Friends
-            </p>
-            <div className="flex gap-4 overflow-x-auto pb-2">
-              {topFriends.map((f) => (
-                <UserAvatar
-                  key={f.id}
-                  initials={getInitials(f.firstName, f.lastName)}
-                  name={f.firstName}
-                  size="sm"
-                  onClick={() => navigate("/send")}
-                />
-              ))}
+        <SurfaceCard className="bg-primary text-primary-foreground">
+          <div className="flex items-center gap-4">
+            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-primary-foreground/16 text-xl font-bold text-primary-foreground">
+              {getInitials(student.firstName, student.lastName)}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-primary-foreground/80">
+                Available balance
+              </p>
+              <p className="mt-1 text-3xl font-bold tracking-tight">
+                ${student.flexBalance.toFixed(2)}{" "}
+                <span className="text-base font-semibold">Flex</span>
+              </p>
+              <p className="mt-1 text-xs text-primary-foreground/80">
+                {student.firstName} {student.lastName} · {student.schoolName}
+              </p>
             </div>
           </div>
-        )}
+        </SurfaceCard>
 
-        {/* Recent activity */}
-        <div className="px-4">
-          <p className="text-sm font-semibold text-foreground mb-3">
-            Recent Activity
-          </p>
-          {recentActivity.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No transactions yet.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {recentActivity.map((tx) => (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between bg-card rounded-xl p-3"
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-5">
+            {/* Top friends */}
+            <SurfaceCard>
+              <div className="mb-3">
+                <p className="text-sm font-semibold text-foreground">
+                  Top Friends
+                </p>
+              </div>
+              {friendsLoading ? (
+                <div className="flex flex-col gap-2">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 p-3">
+                      <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-3 w-44" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : topFriends.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {topFriends.map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => navigate("/send", { state: { recipient: f } })}
+                      className="flex items-center gap-3 rounded-xl bg-background/60 p-3 text-left transition-colors hover:bg-secondary/50"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                        {getInitials(f.firstName, f.lastName)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {f.firstName} {f.lastName}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {f.email}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <StateNotice>
+                  No frequent contacts yet. Start a transfer to build your top
+                  friends list.
+                </StateNotice>
+              )}
+            </SurfaceCard>
+          </div>
+
+          {/* Recent activity */}
+          <SurfaceCard>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Recent Activity
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Your latest sent and received transfers.
+                </p>
+              </div>
+              {recentActivity.length >= 6 ? (
+                <button
+                  onClick={() => navigate("/activity")}
+                  className="shrink-0 text-sm font-semibold text-primary hover:underline"
                 >
-                  <div>
-                    <p className="text-sm text-foreground">
-                      {tx.type === "sent"
-                        ? `You sent ${tx.counterpartyName}`
-                        : `${tx.counterpartyName} sent you`}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {formatRelativeTime(tx.createdAt)}
+                  View all
+                </button>
+              ) : null}
+            </div>
+            {activityLoading ? (
+              <div className="flex flex-col gap-2">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between rounded-xl bg-background/60 p-3"
+                  >
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-44" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                    <Skeleton className="ml-4 h-4 w-16 shrink-0" />
+                  </div>
+                ))}
+              </div>
+            ) : recentActivity.length === 0 ? (
+              <StateNotice>
+                No transactions yet. Your activity will appear here after your
+                first transfer.
+              </StateNotice>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {recentActivity.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between rounded-xl bg-background/60 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm text-foreground">
+                        {tx.type === "sent"
+                          ? `You sent ${tx.counterpartyName}`
+                          : `${tx.counterpartyName} sent you`}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {formatRelativeTime(tx.createdAt)}
+                      </p>
+                    </div>
+                    <p
+                      className={`ml-4 shrink-0 text-sm font-bold ${
+                        tx.type === "received"
+                          ? "text-primary"
+                          : "text-foreground"
+                      }`}
+                    >
+                      {tx.type === "received" ? "+" : "-"}$
+                      {tx.amount} Flex
                     </p>
                   </div>
-                  <p
-                    className={`text-sm font-bold ${
-                      tx.type === "received"
-                        ? "text-primary"
-                        : "text-foreground"
-                    }`}
-                  >
-                    {tx.type === "received" ? "+" : "-"}
-                    {tx.amount} Flex
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-          {recentActivity.length >= 6 && (
-            <button
-              onClick={() => navigate("/activity")}
-              className="w-full mt-3 text-sm font-semibold text-primary hover:underline"
-            >
-              View All Activity
-            </button>
-          )}
+                ))}
+              </div>
+            )}
+          </SurfaceCard>
         </div>
       </div>
     </MobileLayout>

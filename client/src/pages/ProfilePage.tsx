@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { Shield, ChevronRight, Bell, Lock, LogOut } from "lucide-react";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { Button } from "../components/ui/Button";
+import { PageIntro } from "../components/ui/PageIntro";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import { getInitials } from "../lib/utils";
@@ -50,7 +52,14 @@ export function ProfilePage() {
 
   return (
     <MobileLayout title="Profile" showNav>
-      <div className="flex flex-col items-center px-4 pt-6 pb-4 gap-5">
+      <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-5 px-4 pt-6 pb-6 sm:px-6 lg:px-8">
+        <PageIntro
+          eyebrow="Account"
+          title="Profile"
+          description="Review your FLEXED account details and security settings."
+          className="w-full"
+        />
+
         {/* Avatar */}
         <div className="w-20 h-20 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-2xl">
           {getInitials(student.firstName, student.lastName)}
@@ -69,27 +78,27 @@ export function ProfilePage() {
         </div>
 
         {/* Info cards */}
-        <div className="w-full flex gap-3">
-          <div className="flex-1 bg-card rounded-xl p-3 text-center">
+        <div className="grid w-full gap-3 sm:grid-cols-2">
+          <SurfaceCard className="rounded-xl p-3 text-center">
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
               Meal Plan
             </p>
             <p className="text-sm font-semibold text-foreground mt-1">
               {student.mealPlanType}
             </p>
-          </div>
-          <div className="flex-1 bg-primary rounded-xl p-3 text-center">
+          </SurfaceCard>
+          <SurfaceCard className="rounded-xl bg-primary p-3 text-center text-primary-foreground">
             <p className="text-[10px] text-primary-foreground/70 uppercase tracking-wider font-semibold">
               Balance
             </p>
             <p className="text-sm font-semibold text-primary-foreground mt-1">
-              {student.flexBalance.toFixed(2)} Flex
+              ${student.flexBalance.toFixed(2)} Flex
             </p>
-          </div>
+          </SurfaceCard>
         </div>
 
         {/* Settings */}
-        <div className="w-full">
+        <SurfaceCard className="w-full">
           <div className="flex items-center gap-2 mb-3">
             <p className="text-sm font-semibold text-foreground">
               Account Settings
@@ -126,7 +135,7 @@ export function ProfilePage() {
               </button>
             ))}
           </div>
-        </div>
+        </SurfaceCard>
 
         {/* Logout */}
         <Button
