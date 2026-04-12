@@ -8,10 +8,6 @@ import { onboardingRouter } from "./routes/onboarding";
 import { profileRouter } from "./routes/profile";
 import { schoolsRouter } from "./routes/schools";
 import { transfersRouter } from "./routes/transfers";
-import { transactionsRouter } from "./routes/transactions";
-import { insightsRouter } from "./routes/insights";
-import { notificationsRouter } from "./routes/notifications";
-import { requestsRouter } from "./routes/requests";
 
 const app = express();
 
@@ -43,10 +39,6 @@ app.use("/api/onboarding", onboardingRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/schools", schoolsRouter);
 app.use("/api/transfers", transfersRouter);
-app.use("/api/transactions", transactionsRouter);
-app.use("/api/insights", insightsRouter);
-app.use("/api/notifications", notificationsRouter);
-app.use("/api/requests", requestsRouter);
 
 // ---------------------------------------------------------------------------
 // Health check

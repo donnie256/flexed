@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "../lib/db";
-import { serializeStudent } from "../lib/serializers";
 import { AUTH_COOKIE_NAME, SESSION_DURATION_MS } from "./constants";
 
 // ---------------------------------------------------------------------------
@@ -119,7 +118,14 @@ export async function getCurrentStudent(rawSessionToken: string | undefined) {
     return null;
   }
 
-  return serializeStudent(session.student);
+  return {
+    ...session.student,
+    flexBalance: Number(session.student.flexBalance),
+    sendingLimit:
+      session.student.sendingLimit === null
+        ? null
+        : Number(session.student.sendingLimit),
+  };
 }
 
 // ---------------------------------------------------------------------------
