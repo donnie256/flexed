@@ -1,123 +1,22 @@
-import { useEffect, useState } from "react";
 import { TrendingUp, Coffee, BookOpen, Utensils, Lock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { SpendingAlert } from "../components/SpendingAlert";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { Button } from "../components/ui/Button";
 import { PageIntro } from "../components/ui/PageIntro";
-import { Skeleton } from "../components/ui/Skeleton";
-import { StateNotice } from "../components/ui/StateNotice";
 import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
-import { api } from "../lib/api";
-import type { AppNotification } from "../lib/notifications";
 
-type InsightStatus = "good" | "over";
-
-type WeeklyChartPoint = {
-  label: string;
-  date: string;
-  amount: number;
-};
-
-type CategoryBreakdownItem = {
-  category: string;
-  amount: number;
-  share: number;
-};
-
-type InsightsResponse = {
-  weeklySpend: number;
-  monthlySpend: number;
-  weeklyChart: WeeklyChartPoint[];
-  categoryBreakdown: CategoryBreakdownItem[];
-  analysis: {
-    status: InsightStatus;
-    message: string;
-    daysLeft: number | null;
-    avgDailySpend: number;
-    totalSpent: number;
-    remainingDays: number;
-    suggestedDailyCap: number;
-    windowDays: number;
-  };
-  budgetAdvice: string[];
-  daysRemaining: number | null;
-  progress: number;
-  latestNotification: AppNotification | null;
-};
-
-type CategoryCard = {
-  icon: typeof Utensils;
-  label: string;
-  amount: number;
-  pct: number;
-};
-
-function getCategoryIcon(category: string) {
-  const normalized = category.toLowerCase();
-
-  if (normalized.includes("dining")) {
-    return Utensils;
-  }
-
-  if (normalized.includes("coffee")) {
-    return Coffee;
-  }
-
-  return BookOpen;
-}
-
-function getBarHeight(amount: number, maxAmount: number) {
-  if (amount <= 0 || maxAmount <= 0) {
-    return 0;
-  }
-
-  return Math.max(12, Math.round((amount / maxAmount) * 100));
-}
-
-function getShortDayLabel(label: string) {
-  return label.charAt(0);
-}
+const categories = [
+  { icon: Utensils, label: "Dining Hall", amount: 45.5, pct: 60 },
+  { icon: Coffee, label: "Coffee Shops", amount: 18.0, pct: 24 },
+  { icon: BookOpen, label: "Campus Store", amount: 12.0, pct: 16 },
+];
 
 export function InsightsPage() {
   const { student } = useAuth();
   const navigate = useNavigate();
-  const [insights, setInsights] = useState<InsightsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadInsights() {
-      try {
-        const payload = await api.get<InsightsResponse>("/api/insights");
-
-        if (cancelled) {
-          return;
-        }
-
-        setInsights(payload);
-        setError(null);
-      } catch {
-        if (!cancelled) {
-          setError("We couldn't load your insights right now.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadInsights();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  // Gate: daily spending limit required to access Insights
   if (student && student.sendingLimit === null) {
     return (
       <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
@@ -148,159 +47,98 @@ export function InsightsPage() {
     );
   }
 
-  const maxChartAmount = Math.max(
-    ...(insights?.weeklyChart.map((point) => point.amount) ?? [0]),
-    0,
-  );
-
-  const categories: CategoryCard[] =
-    insights?.categoryBreakdown.slice(0, 3).map((category) => ({
-      icon: getCategoryIcon(category.category),
-      label: category.category,
-      amount: category.amount,
-      pct: category.share,
-    })) ?? [];
-
   return (
     <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-4 pb-6 sm:px-6 lg:px-8">
         <PageIntro
           eyebrow="Spending"
           title="Insights"
-          description="A quick view of spending patterns and your real category data."
+          description="A quick view of spending patterns and sample category data."
         />
 
-        {loading ? (
-          <div className="flex flex-col gap-4">
-            <Skeleton className="h-24 rounded-2xl" />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
-              <Skeleton className="h-48 rounded-2xl" />
-              <Skeleton className="h-48 rounded-2xl" />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
+          {/* Chart placeholder */}
+          <SurfaceCard>
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="w-4 h-4 text-primary" />
+              <p className="text-sm font-semibold text-foreground">
+                Weekly Spending
+              </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Skeleton className="h-20 rounded-2xl" />
-              <Skeleton className="h-20 rounded-2xl" />
+            <div className="flex items-end gap-2 h-24">
+              {[30, 55, 40, 70, 45, 80, 60].map((h, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                  <div
+                    className="w-full bg-primary rounded-t-sm"
+                    style={{ height: `${h}%` }}
+                  />
+                  <span className="text-[8px] text-muted-foreground">
+                    {["M", "T", "W", "T", "F", "S", "S"][i]}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 text-center">
+              Sample data · Connect real transactions to populate
+            </p>
+          </SurfaceCard>
+
+          {/* Top categories */}
+          <div>
+            <p className="text-sm font-semibold text-foreground mb-3">
+              Top Categories
+            </p>
+            <div className="flex flex-col gap-3">
+              {categories.map((cat) => (
+                <SurfaceCard key={cat.label} className="rounded-xl p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <cat.icon className="w-4 h-4 text-primary" />
+                      </div>
+                      <p className="text-sm font-medium text-foreground">
+                        {cat.label}
+                      </p>
+                    </div>
+                    <p className="text-sm font-bold text-foreground">
+                      ${cat.amount.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="w-full h-1.5 bg-secondary/50 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary rounded-full"
+                      style={{ width: `${cat.pct}%` }}
+                    />
+                  </div>
+                </SurfaceCard>
+              ))}
             </div>
           </div>
-        ) : error ? (
-          <StateNotice tone="error">{error}</StateNotice>
-        ) : insights ? (
-          <>
-            <SpendingAlert
-              status={insights.analysis.status}
-              message={insights.analysis.message}
-            />
+        </div>
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
-              <SurfaceCard>
-                <div className="mb-4 flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-primary" />
-                  <p className="text-sm font-semibold text-foreground">
-                    Weekly Spending
-                  </p>
-                </div>
-                <div className="flex h-24 items-end gap-2">
-                  {insights.weeklyChart.map((point) => (
-                    <div
-                      key={point.date}
-                      className="flex flex-1 flex-col items-center gap-1"
-                    >
-                      <div
-                        className="w-full rounded-t-sm bg-primary"
-                        style={{
-                          height: `${getBarHeight(point.amount, maxChartAmount)}%`,
-                        }}
-                      />
-                      <span className="text-[8px] text-muted-foreground">
-                        {getShortDayLabel(point.label)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-center text-[10px] text-muted-foreground">
-                  {insights.weeklySpend > 0
-                    ? `$${insights.weeklySpend.toFixed(2)} spent across ${insights.weeklyChart.filter((p) => p.amount > 0).length} day(s) this week`
-                    : "Based on your last 7 days of logged transactions"}
-                </p>
-              </SurfaceCard>
+        {/* Analysis cards */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SurfaceCard className="rounded-xl p-3 text-center">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
+              This Week
+            </p>
+            <p className="text-lg font-bold text-foreground">
+              $75.50 <span className="text-xs text-primary">Flex</span>
+            </p>
+          </SurfaceCard>
+          <SurfaceCard className="rounded-xl p-3 text-center">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
+              This Month
+            </p>
+            <p className="text-lg font-bold text-foreground">
+              $284.00 <span className="text-xs text-primary">Flex</span>
+            </p>
+          </SurfaceCard>
+        </div>
 
-              <div>
-                {insights.budgetAdvice.length > 0 ? (
-                  <>
-                    <p className="mb-3 text-sm font-semibold text-foreground">
-                      Budget Tips
-                    </p>
-                    <div className="mb-4 flex flex-col gap-2">
-                      {insights.budgetAdvice.slice(0, 3).map((tip) => (
-                        <SurfaceCard key={tip} className="rounded-xl p-3">
-                          <p className="text-sm text-foreground">{tip}</p>
-                        </SurfaceCard>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
-
-                <p className="mb-3 text-sm font-semibold text-foreground">
-                  Top Categories
-                </p>
-                <div className="flex flex-col gap-3">
-                  {categories.length > 0 ? (
-                    categories.map((cat) => (
-                      <SurfaceCard key={cat.label} className="rounded-xl p-3">
-                        <div className="mb-2 flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                              <cat.icon className="w-4 h-4 text-primary" />
-                            </div>
-                            <p className="text-sm font-medium text-foreground">
-                              {cat.label}
-                            </p>
-                          </div>
-                          <p className="text-sm font-bold text-foreground">
-                            ${cat.amount.toFixed(2)}
-                          </p>
-                        </div>
-                        <div className="w-full h-1.5 bg-secondary/50 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary rounded-full"
-                            style={{ width: `${Math.max(0, Math.min(100, cat.pct))}%` }}
-                          />
-                        </div>
-                      </SurfaceCard>
-                    ))
-                  ) : (
-                    <SurfaceCard className="rounded-xl p-3">
-                      <p className="text-sm text-muted-foreground text-center">
-                        No spending this month yet. Categories will appear once you make your first transaction.
-                      </p>
-                    </SurfaceCard>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <SurfaceCard className="rounded-xl p-3 text-center">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  This Week
-                </p>
-                <p className="text-lg font-bold text-foreground">
-                  ${insights.weeklySpend.toFixed(2)}{" "}
-                  <span className="text-xs text-primary">Flex</span>
-                </p>
-              </SurfaceCard>
-              <SurfaceCard className="rounded-xl p-3 text-center">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  This Month
-                </p>
-                <p className="text-lg font-bold text-foreground">
-                  ${insights.monthlySpend.toFixed(2)}{" "}
-                  <span className="text-xs text-primary">Flex</span>
-                </p>
-              </SurfaceCard>
-            </div>
-          </>
-        ) : null}
+        <p className="text-[10px] text-muted-foreground text-center">
+          Insights are currently showing sample data
+        </p>
       </div>
     </MobileLayout>
   );
