@@ -1,0 +1,70 @@
+import "dotenv/config";
+import express from "express";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import { authRouter } from "./routes/auth";
+import { onboardingRouter } from "./routes/onboarding";
+import { schoolsRouter } from "./routes/schools";
+
+const app = express();
+
+// ---------------------------------------------------------------------------
+// CORS — allow the Vite dev server (and configured production origin) with
+// credentials so cookies are forwarded correctly.
+// ---------------------------------------------------------------------------
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
+    credentials: true,
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Body / cookie parsing
+// ---------------------------------------------------------------------------
+
+app.use(express.json());
+app.use(cookieParser());
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
+app.use("/api/auth", authRouter);
+app.use("/api/onboarding", onboardingRouter);
+app.use("/api/schools", schoolsRouter);
+
+// ---------------------------------------------------------------------------
+// Health check
+// ---------------------------------------------------------------------------
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Global error handler
+// ---------------------------------------------------------------------------
+
+app.use(
+  (
+    err: Error,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    console.error("Unhandled error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+const PORT = Number(process.env.PORT ?? 3001);
+
+app.listen(PORT, () => {
+  console.log(`FLEXED server running on http://localhost:${PORT}`);
+});
