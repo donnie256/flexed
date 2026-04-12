@@ -146,6 +146,7 @@ const students = [
 ];
 
 async function main() {
+  await prisma.transfer.deleteMany();
   await prisma.session.deleteMany();
   await prisma.student.deleteMany();
 

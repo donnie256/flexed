@@ -5,6 +5,7 @@ import { DashboardPage } from "../pages/DashboardPage";
 import { DuoPage } from "../pages/DuoPage";
 import { LoginPage } from "../pages/LoginPage";
 import { OnboardingPage } from "../pages/OnboardingPage";
+import { SendPage } from "../pages/SendPage";
 
 // ---------------------------------------------------------------------------
 // Route guards
@@ -133,6 +134,15 @@ export function AppRouter() {
           <RequireSession>
             <OnboardingPage />
           </RequireSession>
+        }
+      />
+
+      <Route
+        path="/send"
+        element={
+          <RequireAuth>
+            <SendPage />
+          </RequireAuth>
         }
       />
 
