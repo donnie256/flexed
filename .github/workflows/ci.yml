@@ -1,66 +1,73 @@
 name: CI
 
 on:
+  # Validate all changes before merge and re-check the exact code that lands on main.
   pull_request:
+    branches:
+      - main
+  push:
     branches:
       - main
 
 jobs:
-  build-and-test:
+  validate:
     runs-on: ubuntu-latest
-    env:
-      # Placeholder values so Prisma/Next can build without real secrets.
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/flexed?schema=public
-      SESSION_SECRET: ci-session-secret
 
     steps:
-      # Pull the PR code into the runner.
+      # Check out the repository so the workflow can access both apps.
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # Use the latest Node.js LTS release and enable npm cache.
+      # Use Node.js 20 and cache npm dependencies for both package-lock files.
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 20
           cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
 
-      # Install project dependencies.
-      - name: Install dependencies
-        run: npm install
+      # Install frontend dependencies from the Vite client package.
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
 
-      # Detect whether Prisma is part of this project.
-      - name: Detect Prisma
-        id: prisma
-        shell: bash
-        run: |
-          if node -e "const pkg=require('./package.json'); const deps={...(pkg.dependencies||{}), ...(pkg.devDependencies||{})}; process.exit(deps.prisma || deps['@prisma/client'] ? 0 : 1)"; then
-            echo "installed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "installed=false" >> "$GITHUB_OUTPUT"
-          fi
+      # Install backend dependencies from the Express server package.
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
 
-      # Generate the Prisma client when Prisma is installed.
-      - name: Generate Prisma client
-        if: steps.prisma.outputs.installed == 'true'
-        run: npx prisma generate
+      # Frontend validation:
+      # - lint is optional for now and should not fail the workflow if missing
+      # - build is required so broken React/Vite changes cannot be merged
+      - name: Lint client
+        working-directory: client
+        run: npm run lint --if-present
 
-      # Build the app. If this fails, the workflow fails.
-      - name: Build
+      - name: Build client
+        working-directory: client
         run: npm run build
 
-      # Detect whether the repo defines a test script.
-      - name: Detect test script
-        id: tests
-        shell: bash
-        run: |
-          if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts && pkg.scripts.test ? 0 : 1)"; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
+      # Prisma validation:
+      # Generate the Prisma client from the server package without requiring a
+      # live database connection or running migrations in CI.
+      - name: Generate Prisma client
+        working-directory: server
+        run: npx prisma generate
 
-      # Run tests only when a test script exists.
-      - name: Run tests
-        if: steps.tests.outputs.present == 'true'
-        run: npm test
+      # Backend validation:
+      # - lint is optional for now and should not fail the workflow if missing
+      # - build is optional because some teams may rely on tsx in development,
+      #   but if a build script exists it must pass
+      - name: Lint server
+        working-directory: server
+        run: npm run lint --if-present
+
+      - name: Build server
+        working-directory: server
+        run: npm run build --if-present
+
+      # Extension point:
+      # Add future steps here for tests, type-check-only jobs, security scans,
+      # or deployment gates once the client and server test suites are ready.
