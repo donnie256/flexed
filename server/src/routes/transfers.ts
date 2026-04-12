@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth";
 import {
   listTopFriends,
+  listTransferHistory,
   searchRecipients,
   sendMoney,
 } from "../transfers/service";
@@ -16,6 +17,19 @@ transfersRouter.get("/top-friends", async (_req, res, next) => {
     const friends = await listTopFriends(student.id);
 
     res.json({ friends });
+  } catch (error) {
+    next(error);
+  }
+});
+
+transfersRouter.get("/history", async (req, res, next) => {
+  try {
+    const student = res.locals.student as { id: string };
+    const rawLimit = req.query.limit;
+    const limit =
+      typeof rawLimit === "string" ? Math.min(parseInt(rawLimit, 10), 50) : 20;
+    const history = await listTransferHistory(student.id, Number.isNaN(limit) ? 20 : limit);
+    res.json({ history });
   } catch (error) {
     next(error);
   }

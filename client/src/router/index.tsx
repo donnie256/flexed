@@ -1,10 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { ActivityPage } from "../pages/ActivityPage";
 import { AuthErrorPage } from "../pages/AuthErrorPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { DuoPage } from "../pages/DuoPage";
+import { InsightsPage } from "../pages/InsightsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { OnboardingPage } from "../pages/OnboardingPage";
+import { ProfilePage } from "../pages/ProfilePage";
+import { RequestPage } from "../pages/RequestPage";
 import { SendPage } from "../pages/SendPage";
 
 // ---------------------------------------------------------------------------
@@ -138,6 +142,15 @@ export function AppRouter() {
       />
 
       <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <DashboardPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
         path="/send"
         element={
           <RequireAuth>
@@ -147,10 +160,37 @@ export function AppRouter() {
       />
 
       <Route
-        path="/dashboard"
+        path="/request"
         element={
           <RequireAuth>
-            <DashboardPage />
+            <RequestPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/activity"
+        element={
+          <RequireAuth>
+            <ActivityPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <ProfilePage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/insights"
+        element={
+          <RequireAuth>
+            <InsightsPage />
           </RequireAuth>
         }
       />

@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { Send, ArrowDownLeft } from "lucide-react";
+import { MobileLayout } from "../components/layout/MobileLayout";
+import { UserAvatar } from "../components/UserAvatar";
+import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
+import { getInitials, formatRelativeTime } from "../lib/utils";
 
-type TopFriend = {
+type Friend = {
   id: string;
   firstName: string;
   lastName: string;
@@ -11,115 +16,154 @@ type TopFriend = {
   schoolName: string;
 };
 
+type HistoryEntry = {
+  id: string;
+  type: "sent" | "received";
+  amount: number;
+  counterpartyName: string;
+  createdAt: string;
+};
+
 export function DashboardPage() {
-  const { student, refresh } = useAuth();
+  const { student } = useAuth();
   const navigate = useNavigate();
-  const [topFriends, setTopFriends] = useState<TopFriend[]>([]);
+  const [topFriends, setTopFriends] = useState<Friend[]>([]);
+  const [recentActivity, setRecentActivity] = useState<HistoryEntry[]>([]);
 
   useEffect(() => {
     api
-      .get<{ friends: TopFriend[] }>("/api/transfers/top-friends")
-      .then((data) => setTopFriends(data.friends))
-      .catch(() => setTopFriends([]));
+      .get<{ friends: Friend[] }>("/api/transfers/top-friends")
+      .then((d) => setTopFriends(d.friends))
+      .catch(() => {});
+
+    api
+      .get<{ history: HistoryEntry[] }>("/api/transfers/history?limit=6")
+      .then((d) => setRecentActivity(d.history))
+      .catch(() => {});
   }, []);
 
-  if (!student) {
-    return null;
-  }
-
-  async function handleLogout() {
-    await api.post("/api/auth/logout");
-    await refresh();
-    navigate("/login", { replace: true });
-  }
+  if (!student) return null;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-6 py-12">
-      <header className="space-y-2">
-        <p className="text-sm font-medium tracking-wide text-slate-500 uppercase">
-          FLEXED Demo Dashboard
-        </p>
-        <h1 className="text-3xl font-semibold text-slate-950">
-          Welcome, {student.firstName}
-        </h1>
-        <p className="text-sm text-slate-600">
-          This page is intentionally minimal and only exists to verify the auth
-          flow.
-        </p>
-      </header>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-6">
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-medium text-slate-500">Name</dt>
-            <dd className="text-base text-slate-950">
+    <MobileLayout showNav>
+      <div className="flex flex-col gap-5 pb-4 pt-2">
+        {/* Profile balance card */}
+        <div className="mx-4 rounded-2xl bg-card shadow-sm overflow-hidden p-4 flex items-center gap-4">
+          <div className="w-[60px] h-[60px] rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl flex-shrink-0">
+            {getInitials(student.firstName, student.lastName)}
+          </div>
+          <div className="flex flex-col min-w-0">
+            <p className="text-sm font-bold text-foreground">
               {student.firstName} {student.lastName}
-            </dd>
+            </p>
+            <p className="text-xs text-muted-foreground">{student.schoolName}</p>
+            <p className="text-lg font-bold text-foreground mt-0.5">
+              {student.flexBalance.toFixed(2)}{" "}
+              <span className="text-sm text-primary">Flex</span>
+            </p>
           </div>
-          <div>
-            <dt className="text-sm font-medium text-slate-500">School</dt>
-            <dd className="text-base text-slate-950">{student.schoolName}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-slate-500">Meal Plan</dt>
-            <dd className="text-base text-slate-950">{student.mealPlanType}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-slate-500">Flex Balance</dt>
-            <dd className="text-base text-slate-950">
-              ${student.flexBalance.toFixed(2)}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-sm font-medium text-slate-500">Email</dt>
-            <dd className="text-base text-slate-950">{student.email}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="rounded-lg border border-slate-200 bg-white p-6">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-slate-950">Top Friends</h2>
-          <p className="text-sm text-slate-600">
-            Demo-only quick recipients selected from the student database.
-          </p>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {topFriends.length > 0 ? (
-            topFriends.map((friend) => (
-              <div
-                key={friend.id}
-                className="rounded-md border border-slate-300 px-4 py-3"
-              >
-                <p className="text-sm font-medium text-slate-950">
-                  {friend.firstName} {friend.lastName}
-                </p>
-                <p className="text-sm text-slate-600">{friend.email}</p>
-              </div>
-            ))
+        {/* Action buttons */}
+        <div className="flex gap-3 px-4">
+          <Button
+            onClick={() => navigate("/send")}
+            className="flex-1 py-5 rounded-xl text-sm font-semibold press-scale"
+          >
+            <Send className="w-4 h-4" /> Send Flex
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate("/request")}
+            className="flex-1 py-5 rounded-xl text-sm font-semibold press-scale"
+          >
+            <ArrowDownLeft className="w-4 h-4" /> Request
+          </Button>
+        </div>
+
+        {/* Insights banner */}
+        <div className="px-4">
+          <button
+            onClick={() => navigate("/insights")}
+            className="w-full bg-primary/10 rounded-xl p-4 text-left hover:bg-primary/20 transition-colors press-scale"
+          >
+            <p className="text-sm font-semibold text-foreground">
+              View Insights
+            </p>
+            <p className="text-xs text-muted-foreground">
+              See your spending trends and analysis
+            </p>
+          </button>
+        </div>
+
+        {/* Top friends */}
+        {topFriends.length > 0 && (
+          <div className="px-4">
+            <p className="text-sm font-semibold text-foreground mb-3">
+              Top Friends
+            </p>
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {topFriends.map((f) => (
+                <UserAvatar
+                  key={f.id}
+                  initials={getInitials(f.firstName, f.lastName)}
+                  name={f.firstName}
+                  size="sm"
+                  onClick={() => navigate("/send")}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Recent activity */}
+        <div className="px-4">
+          <p className="text-sm font-semibold text-foreground mb-3">
+            Recent Activity
+          </p>
+          {recentActivity.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No transactions yet.</p>
           ) : (
-            <p className="text-sm text-slate-600">No top friends available.</p>
+            <div className="flex flex-col gap-2">
+              {recentActivity.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between bg-card rounded-xl p-3"
+                >
+                  <div>
+                    <p className="text-sm text-foreground">
+                      {tx.type === "sent"
+                        ? `You sent ${tx.counterpartyName}`
+                        : `${tx.counterpartyName} sent you`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {formatRelativeTime(tx.createdAt)}
+                    </p>
+                  </div>
+                  <p
+                    className={`text-sm font-bold ${
+                      tx.type === "received"
+                        ? "text-primary"
+                        : "text-foreground"
+                    }`}
+                  >
+                    {tx.type === "received" ? "+" : "-"}
+                    {tx.amount} Flex
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+          {recentActivity.length >= 6 && (
+            <button
+              onClick={() => navigate("/activity")}
+              className="w-full mt-3 text-sm font-semibold text-primary hover:underline"
+            >
+              View All Activity
+            </button>
           )}
         </div>
-      </section>
-
-      <div className="flex gap-3">
-        <Link
-          to="/send"
-          className="inline-flex w-fit items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white"
-        >
-          Send / Request
-        </Link>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex w-fit items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900"
-        >
-          Log out
-        </button>
       </div>
-    </main>
+    </MobileLayout>
   );
 }

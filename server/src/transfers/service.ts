@@ -168,6 +168,43 @@ export async function listTopFriends(
     .slice(0, limit);
 }
 
+export type TransferHistoryEntry = {
+  id: string;
+  type: "sent" | "received";
+  amount: number;
+  counterpartyName: string;
+  createdAt: string;
+};
+
+export async function listTransferHistory(
+  studentId: string,
+  limit = 20,
+): Promise<TransferHistoryEntry[]> {
+  const transfers = await db.transfer.findMany({
+    where: {
+      OR: [{ senderId: studentId }, { recipientId: studentId }],
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    include: {
+      sender: { select: { firstName: true, lastName: true } },
+      recipient: { select: { firstName: true, lastName: true } },
+    },
+  });
+
+  return transfers.map((t) => {
+    const isSender = t.senderId === studentId;
+    const counterparty = isSender ? t.recipient : t.sender;
+    return {
+      id: t.id,
+      type: isSender ? ("sent" as const) : ("received" as const),
+      amount: Number(t.amount),
+      counterpartyName: `${counterparty.firstName} ${counterparty.lastName}`,
+      createdAt: t.createdAt.toISOString(),
+    };
+  });
+}
+
 export async function searchRecipients(
   senderId: string,
   query: string,
