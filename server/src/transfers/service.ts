@@ -2,9 +2,14 @@ import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
 import { Prisma, type Transfer } from "@prisma/client";
 import { db } from "../lib/db";
+import {
+  checkAndNotify,
+  notifyTransferReceived,
+} from "../notifications/service";
 
 const MIN_SEND_AMOUNT = 5;
 const PIN_PATTERN = /^\d{4}$/;
+const TRANSFER_SPENDING_CATEGORY = "Peer Transfer";
 
 export type SendRecipient = {
   id: string;
@@ -443,6 +448,14 @@ export async function sendMoney({
           },
         });
 
+        await tx.spendingTransaction.create({
+          data: {
+            studentId: senderId,
+            amount: normalizedAmount,
+            category: TRANSFER_SPENDING_CATEGORY,
+          },
+        });
+
         const [updatedSender, updatedRecipient] = await Promise.all([
           tx.student.findUnique({
             where: {
@@ -478,6 +491,31 @@ export async function sendMoney({
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       },
     );
+
+    if (result.ok && !result.duplicated) {
+      const sender = await db.student.findUnique({
+        where: {
+          id: senderId,
+        },
+        select: {
+          firstName: true,
+          lastName: true,
+        },
+      });
+
+      if (sender) {
+        await notifyTransferReceived(
+          recipientId,
+          `${sender.firstName} ${sender.lastName}`,
+          amount,
+        );
+      }
+
+      await checkAndNotify({
+        studentId: senderId,
+        transactionAmount: amount,
+      });
+    }
 
     return result;
   } catch (error) {

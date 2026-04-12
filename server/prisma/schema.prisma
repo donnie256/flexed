@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  engineType = "client"
 }
 
 datasource db {
@@ -24,8 +25,12 @@ model Student {
   monthlyLimit        Decimal?  @map("monthly_limit") @db.Decimal(10, 2)
   createdAt           DateTime  @default(now()) @map("created_at")
   sessions            Session[]
-  sentTransfers       Transfer[] @relation("TransferSender")
-  receivedTransfers   Transfer[] @relation("TransferRecipient")
+  sentTransfers       Transfer[]            @relation("TransferSender")
+  receivedTransfers   Transfer[]            @relation("TransferRecipient")
+  transactions        SpendingTransaction[]
+  sentRequests        MoneyRequest[]        @relation("RequestSender")
+  receivedRequests    MoneyRequest[]        @relation("RequestReceiver")
+  notifications       Notification[]
 
   @@index([schoolName])
   @@map("students")
@@ -59,6 +64,63 @@ model Transfer {
   @@map("transfers")
 }
 
+model SpendingTransaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @map("user_id")
+  amount    Decimal  @db.Decimal(10, 2)
+  category  String
+  createdAt DateTime @default(now()) @map("created_at")
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([studentId, createdAt])
+  @@map("transactions")
+}
+
+model MoneyRequest {
+  id        String        @id @default(uuid()) @db.Uuid
+  senderId  String        @map("sender_id")
+  receiverId String       @map("receiver_id")
+  amount    Decimal       @db.Decimal(10, 2)
+  status    RequestStatus @default(PENDING)
+  createdAt DateTime      @default(now()) @map("created_at")
+  sender    Student       @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  Student       @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([receiverId, status])
+  @@map("requests")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  studentId String           @map("user_id")
+  title     String
+  message   String
+  type      NotificationType
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now()) @map("created_at")
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([studentId, read])
+  @@index([studentId, createdAt])
+  @@map("notifications")
+}
+
 enum TransferType {
   SEND
+}
+
+enum RequestStatus {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  DECLINED @map("declined")
+}
+
+enum NotificationType {
+  INFO    @map("info")
+  WARNING @map("warning")
+  SUCCESS @map("success")
 }

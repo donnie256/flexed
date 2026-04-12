@@ -1,6 +1,15 @@
-import { PrismaClient } from "@prisma/client";
+import {
+  NotificationType,
+  PrismaClient,
+  RequestStatus,
+} from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import "dotenv/config";
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
+const adapter = new PrismaPg({ connectionString: databaseUrl });
+const prisma = new PrismaClient({ adapter });
 
 const students = [
   {
@@ -13,9 +22,9 @@ const students = [
     flexBalance: 425.5,
     duoEnabled: true,
     status: "active",
-    onboardingCompleted: false,
+    onboardingCompleted: true,
     pinHash: null,
-    sendingLimit: null,
+    sendingLimit: 25.0,
   },
   {
     id: "usd-student-002",
@@ -145,7 +154,23 @@ const students = [
   },
 ];
 
+const transactionTemplates = [
+  { daysAgo: 9, category: "Dining Hall", amount: 11.25 },
+  { daysAgo: 8, category: "Coffee Shops", amount: 6.5 },
+  { daysAgo: 7, category: "Dining Hall", amount: 13.1 },
+  { daysAgo: 6, category: "Campus Store", amount: 14.75 },
+  { daysAgo: 5, category: "Coffee Shops", amount: 5.8 },
+  { daysAgo: 4, category: "Dining Hall", amount: 12.4 },
+  { daysAgo: 3, category: "Campus Store", amount: 8.6 },
+  { daysAgo: 2, category: "Dining Hall", amount: 10.95 },
+  { daysAgo: 1, category: "Coffee Shops", amount: 7.2 },
+  { daysAgo: 0, category: "Campus Store", amount: 18.5 },
+];
+
 async function main() {
+  await prisma.notification.deleteMany();
+  await prisma.moneyRequest.deleteMany();
+  await prisma.spendingTransaction.deleteMany();
   await prisma.transfer.deleteMany();
   await prisma.session.deleteMany();
   await prisma.student.deleteMany();
@@ -155,6 +180,44 @@ async function main() {
       ...student,
       email: student.email.toLowerCase(),
     })),
+  });
+
+  const now = new Date();
+
+  for (const [studentIndex, student] of students.entries()) {
+    await prisma.spendingTransaction.createMany({
+      data: transactionTemplates.map((template, templateIndex) => ({
+        studentId: student.id,
+        amount: Number((template.amount + studentIndex * 0.65 + templateIndex * 0.15).toFixed(2)),
+        category: template.category,
+        createdAt: new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - template.daysAgo,
+          11 + (templateIndex % 4),
+          15,
+        ),
+      })),
+    });
+
+    await prisma.notification.create({
+      data: {
+        studentId: student.id,
+        title: "Welcome back",
+        message: "Insights and alerts are ready for your latest Flex activity.",
+        type: NotificationType.INFO,
+        read: studentIndex % 2 === 0,
+      },
+    });
+  }
+
+  await prisma.moneyRequest.create({
+    data: {
+      senderId: "usd-student-002",
+      receiverId: "usd-student-004",
+      amount: 15.5,
+      status: RequestStatus.PENDING,
+    },
   });
 }
 

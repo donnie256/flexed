@@ -21,7 +21,7 @@ export function AppHeader({
     <div className="fixed inset-x-0 top-0 z-40 md:px-6 md:pt-4">
       <div className="mx-auto w-full md:max-w-5xl lg:max-w-6xl">
         <div className="flex items-center justify-between border-b border-border/30 bg-background/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8 md:rounded-t-[32px]">
-          <div className="flex w-10 items-center sm:w-12">
+          <div className="flex flex-1 items-center">
             {showBack && (
               <button
                 onClick={() => (backTo ? navigate(backTo) : navigate(-1))}
@@ -31,7 +31,7 @@ export function AppHeader({
               </button>
             )}
           </div>
-          <div className="flex flex-1 justify-center">
+          <div className="flex shrink-0 justify-center px-2">
             {title ? (
               <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
                 {title}
@@ -44,7 +44,7 @@ export function AppHeader({
               />
             )}
           </div>
-          <div className="flex w-10 justify-end sm:w-12">{rightSlot}</div>
+          <div className="flex flex-1 justify-end">{rightSlot}</div>
         </div>
       </div>
     </div>

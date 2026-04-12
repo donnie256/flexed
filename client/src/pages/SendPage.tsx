@@ -167,12 +167,20 @@ export function SendPage() {
     setIsSubmitting(true);
     setSubmitError(null);
 
-    window.setTimeout(() => {
+    try {
+      await api.post("/api/requests", {
+        receiverId: selectedRecipient.id,
+        amount: numericAmount,
+      });
+
       setCompletedAction("request");
       setResult(null);
-      setIsSubmitting(false);
       setStep("result");
-    }, 1000);
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function resetFlow() {
