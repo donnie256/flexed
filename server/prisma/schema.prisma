@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  schemas  = ["public", "auth"]
 }
 
 model Student {
@@ -28,9 +29,11 @@ model Student {
   receivedTransfers   Transfer[] @relation("TransferRecipient")
   sentRequests        PaymentRequest[] @relation("Requester")
   receivedRequests    PaymentRequest[] @relation("RequestRecipient")
+  spendingTransactions SpendingTransaction[]
 
   @@index([schoolName])
   @@map("students")
+  @@schema("public")
 }
 
 model Session {
@@ -43,6 +46,7 @@ model Session {
 
   @@index([studentId])
   @@map("sessions")
+  @@schema("public")
 }
 
 model Transfer {
@@ -60,6 +64,7 @@ model Transfer {
   @@index([senderId])
   @@index([recipientId])
   @@map("transfers")
+  @@schema("public")
 }
 
 model PaymentRequest {
@@ -80,13 +85,41 @@ model PaymentRequest {
   @@index([status])
   @@index([expiresAt])
   @@map("payment_requests")
+  @@schema("public")
+}
+
+model SpendingTransaction {
+  id        String         @id @default(cuid())
+  studentId String         @map("student_id")
+  amount    Decimal        @db.Decimal(10, 2)
+  merchant  String
+  category  String
+  source    SpendingSource
+  createdAt DateTime       @map("created_at")
+  student   Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([createdAt])
+  @@map("spending_transactions")
+  @@schema("public")
 }
 
 enum TransferType {
   SEND
+
+  @@schema("public")
 }
 
 enum PaymentRequestStatus {
   PENDING
   ACCEPTED
+
+  @@schema("public")
+}
+
+enum SpendingSource {
+  FLEXED
+  EXTERNAL
+
+  @@schema("public")
 }
