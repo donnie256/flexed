@@ -8,6 +8,7 @@ import { onboardingRouter } from "./routes/onboarding";
 import { profileRouter } from "./routes/profile";
 import { schoolsRouter } from "./routes/schools";
 import { transfersRouter } from "./routes/transfers";
+import { insightsRouter } from "./routes/insights";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/onboarding", onboardingRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/schools", schoolsRouter);
 app.use("/api/transfers", transfersRouter);
+app.use("/api/insights", insightsRouter);
 
 // ---------------------------------------------------------------------------
 // Health check

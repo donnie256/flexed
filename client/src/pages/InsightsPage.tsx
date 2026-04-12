@@ -1,22 +1,145 @@
-import { TrendingUp, Coffee, BookOpen, Utensils, Lock } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { MobileLayout } from "../components/layout/MobileLayout";
-import { Button } from "../components/ui/Button";
-import { PageIntro } from "../components/ui/PageIntro";
-import { SurfaceCard } from "../components/ui/SurfaceCard";
-import { useAuth } from "../context/AuthContext";
+import { useEffect, useState } from "react"
+import {
+  BookOpen,
+  Car,
+  Coffee,
+  Lock,
+  ShoppingBag,
+  TrendingUp,
+  Utensils,
+} from "lucide-react"
+import { useNavigate } from "react-router-dom"
+import { MobileLayout } from "../components/layout/MobileLayout"
+import { Button } from "../components/ui/Button"
+import { PageIntro } from "../components/ui/PageIntro"
+import { Skeleton } from "../components/ui/Skeleton"
+import { StateNotice } from "../components/ui/StateNotice"
+import { SurfaceCard } from "../components/ui/SurfaceCard"
+import { useAuth } from "../context/AuthContext"
+import { api } from "../lib/api"
 
-const categories = [
-  { icon: Utensils, label: "Dining Hall", amount: 45.5, pct: 60 },
-  { icon: Coffee, label: "Coffee Shops", amount: 18.0, pct: 24 },
-  { icon: BookOpen, label: "Campus Store", amount: 12.0, pct: 16 },
-];
+type InsightMessage = {
+  type: "positive" | "warning" | "neutral"
+  message: string
+}
+
+type InsightsResponse = {
+  weeklySpend: number
+  monthlySpend: number
+  dailySeries: {
+    date: string
+    amount: number
+  }[]
+  categoryTotals: {
+    category: string
+    amount: number
+    pct: number
+  }[]
+  flexLongevityDays: number | null
+  trendDelta: number
+  withinLimit: boolean | null
+  insights: InsightMessage[]
+}
+
+type CategoryIcon = typeof Utensils
+
+function getCategoryIcon(category: string): CategoryIcon {
+  if (category === "Dining Hall") {
+    return Utensils
+  }
+
+  if (category === "Coffee Shops") {
+    return Coffee
+  }
+
+  if (category === "Campus Store") {
+    return BookOpen
+  }
+
+  if (category === "Convenience") {
+    return ShoppingBag
+  }
+
+  return Car
+}
+
+function formatCurrency(amount: number) {
+  return `$${amount.toFixed(2)}`
+}
+
+function formatWeekday(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+  }).charAt(0)
+}
+
+function getBarHeight(amount: number, maxAmount: number) {
+  if (amount <= 0 || maxAmount <= 0) {
+    return 0
+  }
+
+  return Math.max(10, Math.round((amount / maxAmount) * 100))
+}
+
+function getInsightCardTone(type: InsightMessage["type"]) {
+  if (type === "positive") {
+    return "border-l-4 border-l-emerald-500"
+  }
+
+  if (type === "warning") {
+    return "border-l-4 border-l-amber-500"
+  }
+
+  return ""
+}
 
 export function InsightsPage() {
-  const { student } = useAuth();
-  const navigate = useNavigate();
+  const { student } = useAuth()
+  const navigate = useNavigate()
+  const [insights, setInsights] = useState<InsightsResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  // Gate: daily spending limit required to access Insights
+  useEffect(() => {
+    let cancelled = false
+
+    if (!student || student.sendingLimit === null) {
+      setLoading(false)
+      setError(null)
+      setInsights(null)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    async function loadInsights() {
+      try {
+        const payload = await api.get<InsightsResponse>("/api/insights")
+
+        if (cancelled) {
+          return
+        }
+
+        setInsights(payload)
+        setError(null)
+      } catch {
+        if (!cancelled) {
+          setError("We couldn't load your insights right now.")
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadInsights()
+
+    return () => {
+      cancelled = true
+    }
+  }, [student])
+
   if (student && student.sendingLimit === null) {
     return (
       <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
@@ -44,8 +167,16 @@ export function InsightsPage() {
           </SurfaceCard>
         </div>
       </MobileLayout>
-    );
+    )
   }
+
+  const maxDailyAmount = Math.max(
+    ...(insights?.dailySeries.slice(-7).map((entry) => entry.amount) ?? [0]),
+    0,
+  )
+  const hasSpendingData =
+    insights?.dailySeries.some((entry) => entry.amount > 0) ?? false
+  const weeklyChartSeries = insights?.dailySeries.slice(-7) ?? []
 
   return (
     <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
@@ -53,93 +184,171 @@ export function InsightsPage() {
         <PageIntro
           eyebrow="Spending"
           title="Insights"
-          description="A quick view of spending patterns and sample category data."
+          description="A quick view of your recent spending patterns and projected Flex runway."
         />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
-          {/* Chart placeholder */}
-          <SurfaceCard>
-            <div className="flex items-center gap-2 mb-4">
-              <TrendingUp className="w-4 h-4 text-primary" />
-              <p className="text-sm font-semibold text-foreground">
-                Weekly Spending
-              </p>
+        {loading ? (
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-56 rounded-2xl" />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-24 rounded-2xl" />
             </div>
-            <div className="flex items-end gap-2 h-24">
-              {[30, 55, 40, 70, 45, 80, 60].map((h, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div
-                    className="w-full bg-primary rounded-t-sm"
-                    style={{ height: `${h}%` }}
-                  />
-                  <span className="text-[8px] text-muted-foreground">
-                    {["M", "T", "W", "T", "F", "S", "S"][i]}
-                  </span>
-                </div>
-              ))}
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <Skeleton className="h-56 rounded-2xl" />
+              <Skeleton className="h-56 rounded-2xl" />
             </div>
-            <p className="text-[10px] text-muted-foreground mt-2 text-center">
-              Sample data · Connect real transactions to populate
-            </p>
-          </SurfaceCard>
-
-          {/* Top categories */}
-          <div>
-            <p className="text-sm font-semibold text-foreground mb-3">
-              Top Categories
-            </p>
             <div className="flex flex-col gap-3">
-              {categories.map((cat) => (
-                <SurfaceCard key={cat.label} className="rounded-xl p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                        <cat.icon className="w-4 h-4 text-primary" />
-                      </div>
-                      <p className="text-sm font-medium text-foreground">
-                        {cat.label}
-                      </p>
-                    </div>
-                    <p className="text-sm font-bold text-foreground">
-                      ${cat.amount.toFixed(2)}
-                    </p>
-                  </div>
-                  <div className="w-full h-1.5 bg-secondary/50 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary rounded-full"
-                      style={{ width: `${cat.pct}%` }}
-                    />
-                  </div>
-                </SurfaceCard>
-              ))}
+              <Skeleton className="h-20 rounded-2xl" />
+              <Skeleton className="h-20 rounded-2xl" />
             </div>
           </div>
-        </div>
+        ) : error ? (
+          <StateNotice tone="error">{error}</StateNotice>
+        ) : insights ? (
+          <>
+            <SurfaceCard>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Spending Trend
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
+                    This Week
+                  </p>
+                </div>
+                <div className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  {insights.trendDelta >= 0 ? "+" : ""}
+                  {insights.trendDelta.toFixed(1)}% vs prior week
+                </div>
+              </div>
 
-        {/* Analysis cards */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SurfaceCard className="rounded-xl p-3 text-center">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
-              This Week
-            </p>
-            <p className="text-lg font-bold text-foreground">
-              $75.50 <span className="text-xs text-primary">Flex</span>
-            </p>
-          </SurfaceCard>
-          <SurfaceCard className="rounded-xl p-3 text-center">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1">
-              This Month
-            </p>
-            <p className="text-lg font-bold text-foreground">
-              $284.00 <span className="text-xs text-primary">Flex</span>
-            </p>
-          </SurfaceCard>
-        </div>
+              <div className="flex h-44 items-end gap-1.5">
+                {weeklyChartSeries.map((entry) => (
+                  <div
+                    key={entry.date}
+                    className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                  >
+                    <div className="flex h-32 w-full items-end">
+                      <div
+                        className="w-full rounded-t-md bg-primary"
+                        style={{
+                          height: `${getBarHeight(entry.amount, maxDailyAmount)}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-muted-foreground">
+                      {formatWeekday(entry.date)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </SurfaceCard>
 
-        <p className="text-[10px] text-muted-foreground text-center">
-          Insights are currently showing sample data
-        </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SurfaceCard className="rounded-xl p-4 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  This Week
+                </p>
+                <p className="mt-2 text-xl font-bold text-foreground">
+                  {formatCurrency(insights.weeklySpend)}
+                </p>
+              </SurfaceCard>
+
+              <SurfaceCard className="rounded-xl p-4 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  This Month
+                </p>
+                <p className="mt-2 text-xl font-bold text-foreground">
+                  {formatCurrency(insights.monthlySpend)}
+                </p>
+              </SurfaceCard>
+
+              {insights.flexLongevityDays !== null ? (
+                <SurfaceCard className="rounded-xl p-4 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Flex Runway
+                  </p>
+                  <p className="mt-2 text-xl font-bold text-foreground">
+                    {insights.flexLongevityDays} days
+                  </p>
+                </SurfaceCard>
+              ) : null}
+            </div>
+
+            {!hasSpendingData ? (
+              <StateNotice>No spending data yet.</StateNotice>
+            ) : null}
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+              <div className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-foreground">
+                  Insight Cards
+                </p>
+
+                {insights.insights.map((insight) => (
+                  <SurfaceCard
+                    key={`${insight.type}-${insight.message}`}
+                    className={getInsightCardTone(insight.type)}
+                  >
+                    <p className="text-sm text-foreground">{insight.message}</p>
+                  </SurfaceCard>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Top Categories
+                  </p>
+                </div>
+
+                {insights.categoryTotals.length > 0 ? (
+                  insights.categoryTotals.map((category) => {
+                    const Icon = getCategoryIcon(category.category)
+
+                    return (
+                      <SurfaceCard key={category.category} className="rounded-xl p-3">
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+                              <Icon className="h-4 w-4 text-primary" />
+                            </div>
+                            <p className="text-sm font-medium text-foreground">
+                              {category.category}
+                            </p>
+                          </div>
+
+                          <p className="text-sm font-bold text-foreground">
+                            {formatCurrency(category.amount)}
+                          </p>
+                        </div>
+
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/50">
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{
+                              width: `${Math.max(0, Math.min(100, category.pct))}%`,
+                            }}
+                          />
+                        </div>
+                      </SurfaceCard>
+                    )
+                  })
+                ) : (
+                  <SurfaceCard className="rounded-xl p-3">
+                    <p className="text-sm text-center text-muted-foreground">
+                      No category data available yet.
+                    </p>
+                  </SurfaceCard>
+                )}
+              </div>
+            </div>
+          </>
+        ) : null}
       </div>
     </MobileLayout>
-  );
+  )
 }
