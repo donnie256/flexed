@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { Button } from "./ui/Button";
 
 type SendingLimitStepProps = {
   onBack?: () => void;
@@ -70,26 +71,28 @@ export function SendingLimitStep({
   const showMaxError = submitted && isAboveMaximum;
 
   return (
-    <form className="space-y-7" onSubmit={handleSubmit} noValidate>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
+      {/* Preset options */}
+      <div className="grid grid-cols-2 gap-2">
         {LIMIT_OPTIONS.map((limit) => {
-          const isSelected = customLimit.length === 0 && selectedLimit === limit;
+          const isSelected =
+            customLimit.length === 0 && selectedLimit === limit;
 
           return (
             <button
               key={limit}
               type="button"
               onClick={() => handlePresetSelect(limit)}
-              className={`rounded-3xl border px-4 py-4 text-left transition ${
+              className={`rounded-xl border p-3 text-left transition-colors ${
                 isSelected
-                  ? "border-[#5f6f52] bg-[#9ab17a] text-[#fdf8ef] shadow-[0_14px_30px_rgba(95,111,82,0.16)]"
-                  : "border-[#c3cc9b] bg-[#f8f7ef] text-[#4b5d42] hover:border-[#9ab17a] hover:bg-[#eef2dc]"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background/60 text-foreground hover:border-primary/50"
               }`}
             >
-              <span className="block text-sm font-semibold tracking-[0.12em] uppercase">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider opacity-70">
                 Daily cap
               </span>
-              <span className="mt-2 block text-2xl font-semibold tracking-tight">
+              <span className="mt-1 block text-xl font-bold">
                 {formatCurrency(limit)}
               </span>
             </button>
@@ -97,87 +100,88 @@ export function SendingLimitStep({
         })}
       </div>
 
-      <div className="rounded-[1.75rem] border border-[#c3cc9b] bg-[#f8f7ef] p-5">
-        <div className="space-y-2">
-          <label
-            htmlFor={inputId}
-            className="text-sm font-semibold tracking-[0.08em] text-[#5f6f52] uppercase"
-          >
-            Custom sending limit
-          </label>
-          <div className="flex items-center rounded-2xl border border-[#d6dcba] bg-white px-4 py-3 focus-within:border-[#9ab17a] focus-within:ring-2 focus-within:ring-[#9ab17a]/30">
-            <span className="mr-3 text-lg font-semibold text-[#5f6f52]">$</span>
-            <input
-              id={inputId}
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              value={customLimit}
-              onChange={(event) => handleCustomChange(event.target.value)}
-              placeholder="Enter amount"
-              className="w-full bg-transparent text-lg font-medium text-[#3f4c36] outline-none placeholder:text-[#a0ab7d]"
-              aria-invalid={showMinError || showMaxError}
-              aria-describedby={
-                showMinError
-                  ? `${inputId}-min-error`
-                  : showMaxError
-                    ? `${inputId}-max-error`
-                    : `${inputId}-hint`
-              }
-            />
-          </div>
-
-          {showMinError ? (
-            <p id={`${inputId}-min-error`} className="text-sm text-[#aa6c39]">
-              Limit must be at least {formatCurrency(MIN_LIMIT)}
-            </p>
-          ) : showMaxError ? (
-            <p id={`${inputId}-max-error`} className="text-sm text-[#aa6c39]">
-              Limit cannot exceed {formatCurrency(MAX_LIMIT)}
-            </p>
-          ) : (
-            <p id={`${inputId}-hint`} className="text-sm text-[#6f7f60]">
-              Pick a preset or set a custom daily sending cap between{" "}
-              {formatCurrency(MIN_LIMIT)} and {formatCurrency(MAX_LIMIT)}.
-            </p>
-          )}
+      {/* Custom input */}
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor={inputId}
+          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        >
+          Custom sending limit
+        </label>
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-background/60 px-4 py-3 focus-within:border-primary">
+          <span className="text-sm font-semibold text-muted-foreground">$</span>
+          <input
+            id={inputId}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={customLimit}
+            onChange={(event) => handleCustomChange(event.target.value)}
+            placeholder="Enter amount"
+            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            aria-invalid={showMinError || showMaxError}
+            aria-describedby={
+              showMinError
+                ? `${inputId}-min-error`
+                : showMaxError
+                  ? `${inputId}-max-error`
+                  : `${inputId}-hint`
+            }
+          />
         </div>
+
+        {showMinError ? (
+          <p id={`${inputId}-min-error`} className="text-xs text-destructive">
+            Limit must be at least {formatCurrency(MIN_LIMIT)}
+          </p>
+        ) : showMaxError ? (
+          <p id={`${inputId}-max-error`} className="text-xs text-destructive">
+            Limit cannot exceed {formatCurrency(MAX_LIMIT)}
+          </p>
+        ) : (
+          <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+            Pick a preset or enter a custom daily sending cap between{" "}
+            {formatCurrency(MIN_LIMIT)} and {formatCurrency(MAX_LIMIT)}.
+          </p>
+        )}
       </div>
 
-      <div className="rounded-[1.75rem] border border-[#e4dfb5] bg-[#fff6e7] p-5 text-sm leading-6 text-[#6d6641]">
+      {/* Info note */}
+      <div className="rounded-xl bg-secondary/30 px-4 py-3 text-xs leading-5 text-muted-foreground">
         Your sending limit helps protect your account while keeping transfers
-        predictable. You can adjust this later in settings.
+        predictable. You can adjust this anytime in settings.
       </div>
 
+      {/* Actions */}
       <div className="flex flex-col gap-3 sm:flex-row">
-        {onBack ? (
-          <button
+        {onBack && (
+          <Button
             type="button"
+            variant="outline"
             onClick={onBack}
-            className="inline-flex items-center justify-center rounded-full border border-[#c3cc9b] px-5 py-3 text-sm font-semibold tracking-[0.08em] text-[#5f6f52] uppercase transition hover:border-[#9ab17a] hover:bg-[#f1f3e3]"
+            className="rounded-full py-4 font-semibold sm:w-auto"
           >
             Back
-          </button>
-        ) : null}
-
-        <button
+          </Button>
+        )}
+        <Button
           type="submit"
-          className="inline-flex flex-1 items-center justify-center rounded-full bg-[#5f6f52] px-5 py-3 text-sm font-semibold tracking-[0.08em] text-[#fbe8ce] uppercase transition hover:bg-[#4f5e45] disabled:cursor-not-allowed disabled:bg-[#c3cc9b] disabled:text-[#6f7f60]"
           disabled={!isValid}
+          className="w-full flex-1 rounded-full py-4 text-base font-semibold"
         >
           Continue
-        </button>
+        </Button>
       </div>
 
-      {onSkip ? (
+      {onSkip && (
         <button
           type="button"
           onClick={onSkip}
-          className="w-full text-center text-sm text-[#8a9a7a] transition hover:text-[#5f6f52] underline-offset-2 hover:underline"
+          className="w-full text-center text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
         >
           Skip for now
         </button>
-      ) : null}
+      )}
     </form>
   );
 }

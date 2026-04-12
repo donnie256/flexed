@@ -24,6 +24,8 @@ export type Student = {
   onboardingCompleted: boolean;
   pinHash: string | null;
   sendingLimit: number | null;
+  weeklyLimit: number | null;
+  monthlyLimit: number | null;
   createdAt: string;
 };
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Shield } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { SurfaceCard } from "./ui/SurfaceCard";
 
 type DuoClientProps = {
   approvalDelayMs: number;
@@ -59,44 +61,41 @@ export function DuoClient({ approvalDelayMs, code }: DuoClientProps) {
   }, [approvalDelayMs, navigate, refresh]);
 
   return (
-    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold text-slate-950">
-          Duo Authentication
-        </h1>
+    <SurfaceCard className="w-full">
+      <div className="flex flex-col items-center gap-5 py-2">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+          <Shield className="h-8 w-8 text-primary" />
+        </div>
+
+        <div className="text-center">
+          <p className="text-lg font-bold text-foreground">
+            Duo Authentication
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {uiState === "finalizing"
+              ? "Completing sign in..."
+              : "Use the code below to verify. You'll be redirected automatically."}
+          </p>
+        </div>
+
         {uiState === "finalizing" ? (
-          <>
-            <p className="text-sm text-slate-600">Redirecting now.</p>
-            <div className="space-y-3 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-center">
-              <div className="text-3xl text-emerald-600">✓</div>
-              <p className="text-lg font-semibold text-emerald-700">
-                Redirecting
-              </p>
-              <p className="text-sm text-emerald-700">
-                Completing sign in now...
-              </p>
-              <div className="h-2 overflow-hidden rounded-full bg-emerald-100">
-                <div className="h-full w-full animate-pulse bg-emerald-500" />
-              </div>
+          <div className="flex w-full flex-col items-center gap-3 rounded-xl bg-primary/8 px-4 py-5 text-center">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-primary/20">
+              <div className="h-full animate-pulse rounded-full bg-primary" />
             </div>
-          </>
+            <p className="text-sm font-semibold text-primary">Redirecting...</p>
+          </div>
         ) : (
-          <>
-            <p className="text-sm text-slate-600">
-              Use this code to verify your login. You will be redirected
-              automatically in a few seconds.
+          <div className="w-full rounded-xl bg-background/60 px-4 py-5 text-center">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Verification Code
             </p>
-            <div className="rounded-md border border-slate-300 bg-slate-50 p-4 text-center">
-              <p className="text-xs font-medium tracking-[0.24em] text-slate-500 uppercase">
-                Verification Code
-              </p>
-              <p className="mt-2 text-4xl font-semibold tracking-[0.4em] text-slate-950">
-                {code}
-              </p>
-            </div>
-          </>
+            <p className="text-4xl font-bold tracking-[0.4em] text-foreground">
+              {code}
+            </p>
+          </div>
         )}
       </div>
-    </section>
+    </SurfaceCard>
   );
 }

@@ -20,6 +20,8 @@ model Student {
   onboardingCompleted Boolean   @default(false) @map("onboarding_completed")
   pinHash             String?   @map("pin_hash")
   sendingLimit        Decimal?  @map("sending_limit") @db.Decimal(10, 2)
+  weeklyLimit         Decimal?  @map("weekly_limit") @db.Decimal(10, 2)
+  monthlyLimit        Decimal?  @map("monthly_limit") @db.Decimal(10, 2)
   createdAt           DateTime  @default(now()) @map("created_at")
   sessions            Session[]
   sentTransfers       Transfer[] @relation("TransferSender")

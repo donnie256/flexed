@@ -1,7 +1,10 @@
-import { TrendingUp, Coffee, BookOpen, Utensils } from "lucide-react";
+import { TrendingUp, Coffee, BookOpen, Utensils, Lock } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { MobileLayout } from "../components/layout/MobileLayout";
+import { Button } from "../components/ui/Button";
 import { PageIntro } from "../components/ui/PageIntro";
 import { SurfaceCard } from "../components/ui/SurfaceCard";
+import { useAuth } from "../context/AuthContext";
 
 const categories = [
   { icon: Utensils, label: "Dining Hall", amount: 45.5, pct: 60 },
@@ -10,6 +13,40 @@ const categories = [
 ];
 
 export function InsightsPage() {
+  const { student } = useAuth();
+  const navigate = useNavigate();
+
+  // Gate: daily spending limit required to access Insights
+  if (student && student.sendingLimit === null) {
+    return (
+      <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
+        <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-5 px-4 pt-10 pb-6 sm:px-6 text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+            <Lock className="h-9 w-9 text-primary" />
+          </div>
+          <PageIntro
+            eyebrow="Setup Required"
+            title="Insights Locked"
+            description="A daily spending limit is required to unlock your spending insights. Set one now to see breakdowns and trends."
+            className="text-center"
+          />
+          <SurfaceCard className="w-full">
+            <p className="text-sm text-muted-foreground">
+              Once you set a daily limit, this tab will show your spending
+              patterns, category breakdowns, and weekly summaries.
+            </p>
+            <Button
+              onClick={() => navigate("/spending-limit")}
+              className="mt-4 w-full rounded-full py-4 font-semibold"
+            >
+              Set Daily Spending Limit
+            </Button>
+          </SurfaceCard>
+        </div>
+      </MobileLayout>
+    );
+  }
+
   return (
     <MobileLayout title="Insights" showBack backTo="/dashboard" showNav>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-4 pb-6 sm:px-6 lg:px-8">

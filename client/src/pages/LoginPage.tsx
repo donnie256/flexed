@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { MobileLayout } from "../components/layout/MobileLayout";
 import { LoginForm } from "../components/LoginForm";
+import { PageIntro } from "../components/ui/PageIntro";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { api } from "../lib/api";
 
 type SchoolOption = {
@@ -18,20 +21,17 @@ export function LoginPage() {
   }, []);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-12">
-      <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold text-slate-950">
-            FLEXED Login
-          </h1>
-          <p className="text-sm text-slate-600">
-            Start typing to select a US college from the Hipo dataset, then
-            enter your university email to start the demo auth flow.
-          </p>
-        </div>
-
-        <LoginForm schools={schools} />
-      </section>
-    </main>
+    <MobileLayout>
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 pb-6 pt-8 sm:px-6">
+        <PageIntro
+          eyebrow="Welcome"
+          title="Sign in to FLEXED"
+          description="Select your university and enter your campus email to get started."
+        />
+        <SurfaceCard>
+          <LoginForm schools={schools} />
+        </SurfaceCard>
+      </div>
+    </MobileLayout>
   );
 }

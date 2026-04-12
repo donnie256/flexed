@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ActivityPage } from "../pages/ActivityPage";
 import { AuthErrorPage } from "../pages/AuthErrorPage";
+import { ChangePinPage } from "../pages/ChangePinPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { DuoPage } from "../pages/DuoPage";
 import { InsightsPage } from "../pages/InsightsPage";
@@ -10,6 +11,7 @@ import { OnboardingPage } from "../pages/OnboardingPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { RequestPage } from "../pages/RequestPage";
 import { SendPage } from "../pages/SendPage";
+import { SpendingLimitPage } from "../pages/SpendingLimitPage";
 
 // ---------------------------------------------------------------------------
 // Route guards
@@ -191,6 +193,24 @@ export function AppRouter() {
         element={
           <RequireAuth>
             <InsightsPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/change-pin"
+        element={
+          <RequireAuth>
+            <ChangePinPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/spending-limit"
+        element={
+          <RequireAuth>
+            <SpendingLimitPage />
           </RequireAuth>
         }
       />

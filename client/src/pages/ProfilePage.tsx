@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Shield, ChevronRight, Bell, Lock, LogOut } from "lucide-react";
+import { Shield, ChevronRight, Lock, LogOut } from "lucide-react";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { Button } from "../components/ui/Button";
 import { PageIntro } from "../components/ui/PageIntro";
@@ -19,28 +19,15 @@ export function ProfilePage() {
       icon: Shield,
       title: "Sending Limit",
       subtitle: student.sendingLimit
-        ? `Capped at $${student.sendingLimit} / day`
-        : "No limit set",
-      action: undefined,
+        ? `$${student.sendingLimit} / day`
+        : "No limit set · Setup required",
+      action: () => navigate("/spending-limit"),
     },
     {
       icon: Lock,
       title: "Change Transaction PIN",
       subtitle: "Update your 4-digit PIN",
-      action: undefined,
-    },
-    {
-      icon: Lock,
-      title: "Campus Account",
-      subtitle: "Linked · Read-only",
-      action: undefined,
-      locked: true,
-    },
-    {
-      icon: Bell,
-      title: "Notifications",
-      subtitle: "Manage alerts",
-      action: undefined,
+      action: () => navigate("/change-pin"),
     },
   ];
 
@@ -77,25 +64,6 @@ export function ProfilePage() {
           </p>
         </div>
 
-        {/* Info cards */}
-        <div className="grid w-full gap-3 sm:grid-cols-2">
-          <SurfaceCard className="rounded-xl p-3 text-center">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Meal Plan
-            </p>
-            <p className="text-sm font-semibold text-foreground mt-1">
-              {student.mealPlanType}
-            </p>
-          </SurfaceCard>
-          <SurfaceCard className="rounded-xl bg-primary p-3 text-center text-primary-foreground">
-            <p className="text-[10px] text-primary-foreground/70 uppercase tracking-wider font-semibold">
-              Balance
-            </p>
-            <p className="text-sm font-semibold text-primary-foreground mt-1">
-              ${student.flexBalance.toFixed(2)} Flex
-            </p>
-          </SurfaceCard>
-        </div>
 
         {/* Settings */}
         <SurfaceCard className="w-full">
@@ -112,8 +80,7 @@ export function ProfilePage() {
               <button
                 key={i}
                 onClick={s.action}
-                disabled={!s.action}
-                className="w-full flex items-center gap-3 bg-card rounded-xl p-3 text-left hover:bg-secondary/30 transition-all press-scale disabled:opacity-60"
+                className="w-full flex items-center gap-3 bg-card rounded-xl p-3 text-left hover:bg-secondary/30 transition-all press-scale"
               >
                 <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
                   <s.icon className="w-4 h-4 text-primary" />
@@ -126,12 +93,7 @@ export function ProfilePage() {
                     {s.subtitle}
                   </p>
                 </div>
-                {s.action && (
-                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                )}
-                {"locked" in s && s.locked && (
-                  <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                )}
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </button>
             ))}
           </div>
