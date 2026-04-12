@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AcceptRequestPinModal } from "../components/requests/AcceptRequestPinModal";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { PageIntro } from "../components/ui/PageIntro";
@@ -40,8 +41,10 @@ function getApiErrorMessage(error: unknown, fallback: string) {
 }
 
 export function ActivityPage() {
-  const { refresh } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("All");
+  const { student, refresh } = useAuth();
+  const location = useLocation();
+  const initialTab = (location.state as { tab?: Tab } | null)?.tab ?? "All";
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [pendingRequests, setPendingRequests] = useState<PendingRequestsSummary>({
@@ -52,15 +55,15 @@ export function ActivityPage() {
   const [activeRequest, setActiveRequest] = useState<PendingPaymentRequest | null>(
     null,
   );
-  const [enteredPin, setEnteredPin] = useState("");
   const [pinResetKey, setPinResetKey] = useState(0);
   const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestSuccess, setRequestSuccess] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
 
   async function loadHistory() {
     try {
       const data = await api.get<{ history: HistoryEntry[] }>(
-        "/api/transfers/history?limit=50",
+        "/api/transfers/history?limit=20",
       );
       setHistory(data.history);
     } catch {
@@ -118,8 +121,8 @@ export function ActivityPage() {
     }
   }
 
-  async function handleAccept() {
-    if (!activeRequest || enteredPin.length !== 4 || requestSubmitting) {
+  async function handleAccept(pin: string) {
+    if (!activeRequest || pin.length !== 4 || requestSubmitting) {
       return;
     }
 
@@ -129,19 +132,18 @@ export function ActivityPage() {
     try {
       await api.post<AcceptPaymentRequestResponse>(
         `/api/transfers/requests/${activeRequest.id}/accept`,
-        {
-          pin: enteredPin,
-        },
+        { pin },
       );
-      setActiveRequest(null);
-      setEnteredPin("");
-      setPinResetKey((current) => current + 1);
-      await Promise.all([refresh(), refreshActivityData()]);
+      setRequestSuccess(true);
+      void Promise.all([refresh(), refreshActivityData()]);
+      setTimeout(() => {
+        setActiveRequest(null);
+        setRequestSuccess(false);
+      }, 2000);
     } catch (error) {
       setRequestError(
         getApiErrorMessage(error, "The request could not be accepted."),
       );
-      setEnteredPin("");
       setPinResetKey((current) => current + 1);
     } finally {
       setRequestSubmitting(false);
@@ -150,7 +152,6 @@ export function ActivityPage() {
 
   function openAcceptModal(request: PendingPaymentRequest) {
     setActiveRequest(request);
-    setEnteredPin("");
     setPinResetKey((current) => current + 1);
     setRequestError(null);
   }
@@ -161,7 +162,6 @@ export function ActivityPage() {
     }
 
     setActiveRequest(null);
-    setEnteredPin("");
     setPinResetKey((current) => current + 1);
     setRequestError(null);
   }
@@ -387,7 +387,7 @@ export function ActivityPage() {
                   }`}
                 >
                   {entry.type === "received" ? "+" : "-"}$
-                  {entry.amount} Flex
+                  {entry.amount.toFixed(2)} Flex
                 </p>
               </div>
             ))}
@@ -395,36 +395,40 @@ export function ActivityPage() {
         )}
 
         {activeTab !== "Pending" && history.length > 0 ? (
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            <SurfaceCard className="rounded-xl p-4 text-center">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Flex Sent
-              </p>
-              <p className="text-xl font-bold text-foreground">
-                ${totalSent.toFixed(2)}{" "}
-                <span className="text-xs text-primary">Flex</span>
-              </p>
-            </SurfaceCard>
-            <SurfaceCard className="rounded-xl p-4 text-center">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Flex Received
-              </p>
-              <p className="text-xl font-bold text-foreground">
-                ${totalReceived.toFixed(2)}{" "}
-                <span className="text-xs text-primary">Flex</span>
-              </p>
-            </SurfaceCard>
+          <div className={`mt-2 grid gap-3 ${activeTab === "All" ? "sm:grid-cols-2" : "max-w-xs mx-auto w-full"}`}>
+            {activeTab !== "Received" ? (
+              <SurfaceCard className="rounded-xl p-4 text-center">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Flex Sent
+                </p>
+                <p className="text-xl font-bold text-foreground">
+                  ${totalSent.toFixed(2)}{" "}
+                  <span className="text-xs text-primary">Flex</span>
+                </p>
+              </SurfaceCard>
+            ) : null}
+            {activeTab !== "Sent" ? (
+              <SurfaceCard className="rounded-xl p-4 text-center">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Flex Received
+                </p>
+                <p className="text-xl font-bold text-foreground">
+                  ${totalReceived.toFixed(2)}{" "}
+                  <span className="text-xs text-primary">Flex</span>
+                </p>
+              </SurfaceCard>
+            ) : null}
           </div>
         ) : null}
       </div>
 
-      {activeRequest ? (
+      {activeRequest && student ? (
         <AcceptRequestPinModal
-          enteredPin={enteredPin}
+          currentBalance={student.flexBalance}
           isSubmitting={requestSubmitting}
+          isSuccess={requestSuccess}
           onCancel={closeAcceptModal}
-          onConfirm={() => void handleAccept()}
-          onPinComplete={setEnteredPin}
+          onConfirm={(pin) => void handleAccept(pin)}
           pinResetKey={pinResetKey}
           request={activeRequest}
           submitError={requestError}
