@@ -60,9 +60,9 @@ export function DashboardPage() {
   const [activeRequest, setActiveRequest] = useState<PendingPaymentRequest | null>(
     null,
   );
-  const [enteredPin, setEnteredPin] = useState("");
   const [pinResetKey, setPinResetKey] = useState(0);
   const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestSuccess, setRequestSuccess] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
 
   async function loadTopFriends() {
@@ -125,8 +125,8 @@ export function DashboardPage() {
     }
   }
 
-  async function handleAccept() {
-    if (!activeRequest || enteredPin.length !== 4 || requestSubmitting) {
+  async function handleAccept(pin: string) {
+    if (!activeRequest || pin.length !== 4 || requestSubmitting) {
       return;
     }
 
@@ -136,19 +136,18 @@ export function DashboardPage() {
     try {
       await api.post<AcceptPaymentRequestResponse>(
         `/api/transfers/requests/${activeRequest.id}/accept`,
-        {
-          pin: enteredPin,
-        },
+        { pin },
       );
-      setActiveRequest(null);
-      setEnteredPin("");
-      setPinResetKey((current) => current + 1);
-      await Promise.all([refresh(), refreshDashboardData()]);
+      setRequestSuccess(true);
+      void Promise.all([refresh(), refreshDashboardData()]);
+      setTimeout(() => {
+        setActiveRequest(null);
+        setRequestSuccess(false);
+      }, 2000);
     } catch (error) {
       setRequestError(
         getApiErrorMessage(error, "The request could not be accepted."),
       );
-      setEnteredPin("");
       setPinResetKey((current) => current + 1);
     } finally {
       setRequestSubmitting(false);
@@ -157,7 +156,6 @@ export function DashboardPage() {
 
   function openAcceptModal(request: PendingPaymentRequest) {
     setActiveRequest(request);
-    setEnteredPin("");
     setPinResetKey((current) => current + 1);
     setRequestError(null);
   }
@@ -168,7 +166,6 @@ export function DashboardPage() {
     }
 
     setActiveRequest(null);
-    setEnteredPin("");
     setPinResetKey((current) => current + 1);
     setRequestError(null);
   }
@@ -179,7 +176,7 @@ export function DashboardPage() {
         <PageIntro
           eyebrow="Overview"
           title={`Hi, ${student.firstName}`}
-          description="Check your balance, send Flex, review pending requests, and keep up with recent activity."
+          description="Send Flex, manage requests, and track your activity."
         />
 
         <SurfaceCard className="bg-primary text-primary-foreground">
@@ -206,13 +203,20 @@ export function DashboardPage() {
           <div className="flex flex-col gap-5">
             {(pendingLoading || pendingRequests.length > 0 || requestError) && (
               <SurfaceCard>
-                <div className="mb-3">
-                  <p className="text-sm font-semibold text-foreground">
-                    Pending Requests
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Requests waiting for your decision.
-                  </p>
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Pending Requests
+                    </p>
+                  </div>
+                  {!pendingLoading && pendingRequests.length > 1 ? (
+                    <button
+                      onClick={() => navigate("/activity", { state: { tab: "Pending" } })}
+                      className="shrink-0 text-sm font-semibold text-primary hover:underline"
+                    >
+                      View all ({pendingRequests.length})
+                    </button>
+                  ) : null}
                 </div>
 
                 {requestError && !activeRequest ? (
@@ -222,20 +226,16 @@ export function DashboardPage() {
                 ) : null}
 
                 {pendingLoading ? (
-                  <div className="flex flex-col gap-2">
-                    {[1, 2].map((item) => (
-                      <div key={item} className="rounded-xl bg-background/60 p-3">
-                        <div className="space-y-2">
-                          <Skeleton className="h-3.5 w-28" />
-                          <Skeleton className="h-3 w-40" />
-                          <Skeleton className="h-8 w-full" />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="rounded-xl bg-background/60 p-3">
+                    <div className="space-y-2">
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-3 w-40" />
+                      <Skeleton className="h-8 w-full" />
+                    </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    {pendingRequests.slice(0, 3).map((request) => (
+                    {pendingRequests.slice(0, 1).map((request) => (
                       <div
                         key={request.id}
                         className="rounded-xl bg-background/60 p-3"
@@ -407,7 +407,7 @@ export function DashboardPage() {
                       }`}
                     >
                       {entry.type === "received" ? "+" : "-"}$
-                      {entry.amount} Flex
+                      {entry.amount.toFixed(2)} Flex
                     </p>
                   </div>
                 ))}
@@ -419,11 +419,11 @@ export function DashboardPage() {
 
       {activeRequest ? (
         <AcceptRequestPinModal
-          enteredPin={enteredPin}
+          currentBalance={student.flexBalance}
           isSubmitting={requestSubmitting}
+          isSuccess={requestSuccess}
           onCancel={closeAcceptModal}
-          onConfirm={() => void handleAccept()}
-          onPinComplete={setEnteredPin}
+          onConfirm={(pin) => void handleAccept(pin)}
           pinResetKey={pinResetKey}
           request={activeRequest}
           submitError={requestError}
