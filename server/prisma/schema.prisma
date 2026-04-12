@@ -26,6 +26,8 @@ model Student {
   sessions            Session[]
   sentTransfers       Transfer[] @relation("TransferSender")
   receivedTransfers   Transfer[] @relation("TransferRecipient")
+  sentRequests        PaymentRequest[] @relation("Requester")
+  receivedRequests    PaymentRequest[] @relation("RequestRecipient")
 
   @@index([schoolName])
   @@map("students")
@@ -49,6 +51,7 @@ model Transfer {
   senderId    String       @map("sender_id")
   recipientId String       @map("recipient_id")
   amount      Decimal      @db.Decimal(10, 2)
+  note        String?
   type        TransferType @default(SEND)
   createdAt   DateTime     @default(now()) @map("created_at")
   sender      Student      @relation("TransferSender", fields: [senderId], references: [id], onDelete: Cascade)
@@ -59,6 +62,31 @@ model Transfer {
   @@map("transfers")
 }
 
+model PaymentRequest {
+  id          String               @id @default(cuid())
+  requestKey  String               @unique @map("request_key")
+  requesterId String               @map("requester_id")
+  recipientId String               @map("recipient_id")
+  amount      Decimal              @db.Decimal(10, 2)
+  reason      String
+  status      PaymentRequestStatus @default(PENDING)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  expiresAt   DateTime             @map("expires_at")
+  requester   Student              @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient   Student              @relation("RequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId])
+  @@index([recipientId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("payment_requests")
+}
+
 enum TransferType {
   SEND
+}
+
+enum PaymentRequestStatus {
+  PENDING
+  ACCEPTED
 }

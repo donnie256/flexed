@@ -4,6 +4,8 @@ import {
   isAuthErrorCode,
   type AuthErrorCode,
 } from "../lib/auth";
+import { MobileLayout } from "../components/layout/MobileLayout";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 
 export function AuthErrorPage() {
   const [searchParams] = useSearchParams();
@@ -14,25 +16,27 @@ export function AuthErrorPage() {
   const error = AUTH_ERROR_MESSAGES[errorCode];
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-12">
-      <section className="space-y-4 rounded-lg border border-rose-200 bg-white p-6">
-        <div className="space-y-2">
-          <p className="text-sm font-medium tracking-wide text-rose-600 uppercase">
-            Authentication Error
-          </p>
-          <h1 className="text-2xl font-semibold text-slate-950">
-            {error.title}
-          </h1>
-          <p className="text-sm text-slate-600">{error.description}</p>
-        </div>
+    <MobileLayout>
+      <main className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full max-w-xl flex-col justify-center px-6 py-12">
+        <SurfaceCard className="space-y-4 border-rose-200">
+          <div className="space-y-2">
+            <p className="text-sm font-medium uppercase tracking-wide text-rose-600">
+              Authentication Error
+            </p>
+            <h1 className="text-2xl font-semibold text-foreground">
+              {error.title}
+            </h1>
+            <p className="text-sm text-muted-foreground">{error.description}</p>
+          </div>
 
-        <Link
-          to="/login"
-          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900"
-        >
-          Back to Login
-        </Link>
-      </section>
-    </main>
+          <Link
+            to="/login"
+            className="inline-flex items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground"
+          >
+            Back to Login
+          </Link>
+        </SurfaceCard>
+      </main>
+    </MobileLayout>
   );
 }

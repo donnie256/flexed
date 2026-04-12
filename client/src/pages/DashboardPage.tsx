@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { AcceptRequestPinModal } from "../components/requests/AcceptRequestPinModal";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { PageIntro } from "../components/ui/PageIntro";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StateNotice } from "../components/ui/StateNotice";
 import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
-import { api } from "../lib/api";
-import { getInitials, formatRelativeTime } from "../lib/utils";
+import { ApiError, api } from "../lib/api";
+import {
+  type AcceptPaymentRequestResponse,
+  type PendingPaymentRequest,
+  type PendingRequestsSummary,
+} from "../lib/requests";
+import { formatRelativeTime, getInitials } from "../lib/utils";
 
 type Friend = {
   id: string;
@@ -23,32 +29,149 @@ type HistoryEntry = {
   type: "sent" | "received";
   amount: number;
   counterpartyName: string;
+  note: string | null;
   createdAt: string;
 };
 
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (!(error instanceof ApiError)) {
+    return fallback;
+  }
+
+  try {
+    const parsed = JSON.parse(error.message) as { error?: string };
+    return parsed.error ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function DashboardPage() {
-  const { student } = useAuth();
+  const { student, refresh } = useAuth();
   const navigate = useNavigate();
   const [topFriends, setTopFriends] = useState<Friend[]>([]);
   const [friendsLoading, setFriendsLoading] = useState(true);
   const [recentActivity, setRecentActivity] = useState<HistoryEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(true);
+  const [pendingRequests, setPendingRequests] = useState<PendingPaymentRequest[]>(
+    [],
+  );
+  const [pendingLoading, setPendingLoading] = useState(true);
+  const [activeRequest, setActiveRequest] = useState<PendingPaymentRequest | null>(
+    null,
+  );
+  const [enteredPin, setEnteredPin] = useState("");
+  const [pinResetKey, setPinResetKey] = useState(0);
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+
+  async function loadTopFriends() {
+    try {
+      const data = await api.get<{ friends: Friend[] }>("/api/transfers/top-friends");
+      setTopFriends(data.friends);
+    } catch {
+      setTopFriends([]);
+    } finally {
+      setFriendsLoading(false);
+    }
+  }
+
+  async function loadRecentActivity() {
+    try {
+      const data = await api.get<{ history: HistoryEntry[] }>(
+        "/api/transfers/history?limit=6",
+      );
+      setRecentActivity(data.history);
+    } catch {
+      setRecentActivity([]);
+    } finally {
+      setActivityLoading(false);
+    }
+  }
+
+  async function loadPendingRequests() {
+    try {
+      const data = await api.get<PendingRequestsSummary>(
+        "/api/transfers/requests/pending",
+      );
+      setPendingRequests(data.received);
+    } catch {
+      setPendingRequests([]);
+    } finally {
+      setPendingLoading(false);
+    }
+  }
+
+  async function refreshDashboardData() {
+    await Promise.all([loadRecentActivity(), loadPendingRequests()]);
+  }
 
   useEffect(() => {
-    api
-      .get<{ friends: Friend[] }>("/api/transfers/top-friends")
-      .then((d) => setTopFriends(d.friends))
-      .catch(() => {})
-      .finally(() => setFriendsLoading(false));
-
-    api
-      .get<{ history: HistoryEntry[] }>("/api/transfers/history?limit=6")
-      .then((d) => setRecentActivity(d.history))
-      .catch(() => {})
-      .finally(() => setActivityLoading(false));
+    void Promise.all([loadTopFriends(), loadRecentActivity(), loadPendingRequests()]);
   }, []);
 
   if (!student) return null;
+
+  async function handleReject(requestId: string) {
+    setRequestError(null);
+
+    try {
+      await api.post<{ ok: true }>(`/api/transfers/requests/${requestId}/reject`);
+      await refreshDashboardData();
+    } catch (error) {
+      setRequestError(
+        getApiErrorMessage(error, "The request could not be rejected."),
+      );
+    }
+  }
+
+  async function handleAccept() {
+    if (!activeRequest || enteredPin.length !== 4 || requestSubmitting) {
+      return;
+    }
+
+    setRequestSubmitting(true);
+    setRequestError(null);
+
+    try {
+      await api.post<AcceptPaymentRequestResponse>(
+        `/api/transfers/requests/${activeRequest.id}/accept`,
+        {
+          pin: enteredPin,
+        },
+      );
+      setActiveRequest(null);
+      setEnteredPin("");
+      setPinResetKey((current) => current + 1);
+      await Promise.all([refresh(), refreshDashboardData()]);
+    } catch (error) {
+      setRequestError(
+        getApiErrorMessage(error, "The request could not be accepted."),
+      );
+      setEnteredPin("");
+      setPinResetKey((current) => current + 1);
+    } finally {
+      setRequestSubmitting(false);
+    }
+  }
+
+  function openAcceptModal(request: PendingPaymentRequest) {
+    setActiveRequest(request);
+    setEnteredPin("");
+    setPinResetKey((current) => current + 1);
+    setRequestError(null);
+  }
+
+  function closeAcceptModal() {
+    if (requestSubmitting) {
+      return;
+    }
+
+    setActiveRequest(null);
+    setEnteredPin("");
+    setPinResetKey((current) => current + 1);
+    setRequestError(null);
+  }
 
   return (
     <MobileLayout showNav>
@@ -56,7 +179,7 @@ export function DashboardPage() {
         <PageIntro
           eyebrow="Overview"
           title={`Hi, ${student.firstName}`}
-          description="Check your balance, send Flex, and keep up with recent activity."
+          description="Check your balance, send Flex, review pending requests, and keep up with recent activity."
         />
 
         <SurfaceCard className="bg-primary text-primary-foreground">
@@ -81,7 +204,85 @@ export function DashboardPage() {
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <div className="flex flex-col gap-5">
-            {/* Top friends */}
+            {(pendingLoading || pendingRequests.length > 0 || requestError) && (
+              <SurfaceCard>
+                <div className="mb-3">
+                  <p className="text-sm font-semibold text-foreground">
+                    Pending Requests
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Requests waiting for your decision.
+                  </p>
+                </div>
+
+                {requestError && !activeRequest ? (
+                  <StateNotice tone="error" className="mb-3">
+                    {requestError}
+                  </StateNotice>
+                ) : null}
+
+                {pendingLoading ? (
+                  <div className="flex flex-col gap-2">
+                    {[1, 2].map((item) => (
+                      <div key={item} className="rounded-xl bg-background/60 p-3">
+                        <div className="space-y-2">
+                          <Skeleton className="h-3.5 w-28" />
+                          <Skeleton className="h-3 w-40" />
+                          <Skeleton className="h-8 w-full" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {pendingRequests.slice(0, 3).map((request) => (
+                      <div
+                        key={request.id}
+                        className="rounded-xl bg-background/60 p-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">
+                              {request.counterpartyName}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {request.counterpartyEmail}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-sm font-bold text-foreground">
+                            ${request.amount.toFixed(2)}
+                          </p>
+                        </div>
+                        <p className="mt-2 text-xs text-foreground/80">
+                          for{" "}
+                          <span className="font-semibold text-foreground">
+                            {request.reason}
+                          </span>
+                        </p>
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          {formatRelativeTime(request.createdAt)}
+                        </p>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button
+                            onClick={() => openAcceptModal(request)}
+                            className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            onClick={() => void handleReject(request.id)}
+                            className="rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/50"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SurfaceCard>
+            )}
+
             <SurfaceCard>
               <div className="mb-3">
                 <p className="text-sm font-semibold text-foreground">
@@ -90,8 +291,8 @@ export function DashboardPage() {
               </div>
               {friendsLoading ? (
                 <div className="flex flex-col gap-2">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-center gap-3 p-3">
+                  {[1, 2, 3].map((item) => (
+                    <div key={item} className="flex items-center gap-3 p-3">
                       <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
                       <div className="flex-1 space-y-2">
                         <Skeleton className="h-3.5 w-28" />
@@ -102,21 +303,21 @@ export function DashboardPage() {
                 </div>
               ) : topFriends.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  {topFriends.map((f) => (
+                  {topFriends.map((friend) => (
                     <button
-                      key={f.id}
-                      onClick={() => navigate("/send", { state: { recipient: f } })}
+                      key={friend.id}
+                      onClick={() => navigate("/send", { state: { recipient: friend } })}
                       className="flex items-center gap-3 rounded-xl bg-background/60 p-3 text-left transition-colors hover:bg-secondary/50"
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                        {getInitials(f.firstName, f.lastName)}
+                        {getInitials(friend.firstName, friend.lastName)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">
-                          {f.firstName} {f.lastName}
+                          {friend.firstName} {friend.lastName}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {f.email}
+                          {friend.email}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -132,7 +333,6 @@ export function DashboardPage() {
             </SurfaceCard>
           </div>
 
-          {/* Recent activity */}
           <SurfaceCard>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
@@ -154,9 +354,9 @@ export function DashboardPage() {
             </div>
             {activityLoading ? (
               <div className="flex flex-col gap-2">
-                {[1, 2, 3].map((i) => (
+                {[1, 2, 3].map((item) => (
                   <div
-                    key={i}
+                    key={item}
                     className="flex items-center justify-between rounded-xl bg-background/60 p-3"
                   >
                     <div className="flex-1 space-y-2">
@@ -174,30 +374,40 @@ export function DashboardPage() {
               </StateNotice>
             ) : (
               <div className="flex flex-col gap-2">
-                {recentActivity.map((tx) => (
+                {recentActivity.map((entry) => (
                   <div
-                    key={tx.id}
+                    key={entry.id}
                     className="flex items-center justify-between rounded-xl bg-background/60 p-3"
                   >
                     <div className="min-w-0">
                       <p className="text-sm text-foreground">
-                        {tx.type === "sent"
-                          ? `You sent ${tx.counterpartyName}`
-                          : `${tx.counterpartyName} sent you`}
+                        {entry.type === "sent"
+                          ? `You sent ${entry.counterpartyName}`
+                          : `${entry.counterpartyName} sent you`}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {formatRelativeTime(tx.createdAt)}
-                      </p>
+                      <div className="mt-1 space-y-1">
+                        {entry.note ? (
+                          <p className="truncate text-xs text-foreground/80">
+                            for{" "}
+                            <span className="font-semibold text-foreground">
+                              {entry.note}
+                            </span>
+                          </p>
+                        ) : null}
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatRelativeTime(entry.createdAt)}
+                        </p>
+                      </div>
                     </div>
                     <p
                       className={`ml-4 shrink-0 text-sm font-bold ${
-                        tx.type === "received"
+                        entry.type === "received"
                           ? "text-primary"
-                          : "text-foreground"
+                          : "text-destructive/80"
                       }`}
                     >
-                      {tx.type === "received" ? "+" : "-"}$
-                      {tx.amount} Flex
+                      {entry.type === "received" ? "+" : "-"}$
+                      {entry.amount} Flex
                     </p>
                   </div>
                 ))}
@@ -206,6 +416,19 @@ export function DashboardPage() {
           </SurfaceCard>
         </div>
       </div>
+
+      {activeRequest ? (
+        <AcceptRequestPinModal
+          enteredPin={enteredPin}
+          isSubmitting={requestSubmitting}
+          onCancel={closeAcceptModal}
+          onConfirm={() => void handleAccept()}
+          onPinComplete={setEnteredPin}
+          pinResetKey={pinResetKey}
+          request={activeRequest}
+          submitError={requestError}
+        />
+      ) : null}
     </MobileLayout>
   );
 }

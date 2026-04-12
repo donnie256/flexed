@@ -10,7 +10,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
-  title,
+  title: _title,
   showBack = false,
   backTo,
   rightSlot,
@@ -32,17 +32,11 @@ export function AppHeader({
             )}
           </div>
           <div className="flex flex-1 justify-center">
-            {title ? (
-              <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
-                {title}
-              </h1>
-            ) : (
-              <img
-                src={flexedLogo}
-                alt="Flexed"
-                className="h-auto w-[42vw] max-w-[188px] min-w-[120px] sm:w-[26vw]"
-              />
-            )}
+            <img
+              src={flexedLogo}
+              alt="Flexed"
+              className="h-auto w-[42vw] max-w-[188px] min-w-[120px] sm:w-[26vw]"
+            />
           </div>
           <div className="flex w-10 justify-end sm:w-12">{rightSlot}</div>
         </div>

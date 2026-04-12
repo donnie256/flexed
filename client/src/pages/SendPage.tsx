@@ -4,7 +4,6 @@ import { ArrowDownLeft, Check, Loader2, Search, Send, X } from "lucide-react";
 import { MobileLayout } from "../components/layout/MobileLayout";
 import { NumPad } from "../components/NumPad";
 import { PinInput } from "../components/PinInput";
-import { UserAvatar } from "../components/UserAvatar";
 import { Button } from "../components/ui/Button";
 import { PageIntro } from "../components/ui/PageIntro";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -12,6 +11,7 @@ import { StateNotice } from "../components/ui/StateNotice";
 import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, api } from "../lib/api";
+import { type CreatePaymentRequestResponse } from "../lib/requests";
 import { getInitials } from "../lib/utils";
 
 type Recipient = {
@@ -28,13 +28,27 @@ type SendResponse = {
   transfer: {
     id: string;
     amount: number;
+    note: string | null;
     createdAt: string;
   };
   senderBalance: number;
 };
 
-type FlowStep = "recipient" | "amount" | "confirm" | "result";
+type FlowStep = "recipient" | "amount" | "result";
 type MoneyAction = "pay" | "request";
+
+type PinConfirmationAlertProps = {
+  enteredPin: string;
+  isSubmitting: boolean;
+  note: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  onPinComplete: (pin: string) => void;
+  pinResetKey: number;
+  recipient: Recipient;
+  submitError: string | null;
+  amountInput: string;
+};
 
 function createRequestId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -51,6 +65,86 @@ function getApiErrorMessage(error: unknown): string {
   } catch {
     return "Transfer could not be completed.";
   }
+}
+
+function PinConfirmationAlert({
+  amountInput,
+  enteredPin,
+  isSubmitting,
+  note,
+  onCancel,
+  onConfirm,
+  onPinComplete,
+  pinResetKey,
+  recipient,
+  submitError,
+}: PinConfirmationAlertProps) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/35 px-4">
+      <div className="w-full max-w-sm rounded-3xl border border-border/40 bg-card p-5 shadow-[0_20px_60px_rgba(33,41,28,0.25)]">
+        <div className="mb-4 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Confirm payment
+          </p>
+          <h2 className="mt-2 text-xl font-semibold text-foreground">
+            Enter your PIN
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review this payment, then confirm with your 4-digit PIN.
+          </p>
+        </div>
+
+        <SurfaceCard className="mb-4 bg-background/60 p-4 text-center">
+          <p className="text-lg font-semibold text-foreground">
+            {recipient.firstName} {recipient.lastName}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{recipient.email}</p>
+          <p className="mt-4 text-3xl font-bold text-foreground">
+            ${amountInput} <span className="text-lg text-primary">Flex</span>
+          </p>
+          {note ? (
+            <div className="mt-3 inline-flex items-center rounded-full bg-secondary/50 px-3 py-1">
+              <span className="text-xs text-foreground">{note}</span>
+            </div>
+          ) : null}
+        </SurfaceCard>
+
+        <div className="mb-4 flex flex-col items-center gap-3">
+          <PinInput key={pinResetKey} onComplete={onPinComplete} />
+          {submitError ? (
+            <StateNotice tone="error" className="w-full text-center">
+              {submitError}
+            </StateNotice>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <Button
+            onClick={onConfirm}
+            disabled={enteredPin.length !== 4 || isSubmitting}
+            className="w-full rounded-full py-4 text-base font-semibold"
+          >
+            {isSubmitting ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" /> Sending...
+              </span>
+            ) : (
+              "Confirm payment"
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="w-full rounded-full py-4 text-base font-semibold"
+          >
+            Cancel transaction
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function SendPage() {
@@ -71,6 +165,7 @@ export function SendPage() {
   const [amountInput, setAmountInput] = useState("");
   const [note, setNote] = useState("");
   const [enteredPin, setEnteredPin] = useState("");
+  const [showPinAlert, setShowPinAlert] = useState(false);
   const [pinResetKey, setPinResetKey] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -81,10 +176,7 @@ export function SendPage() {
   const requestIdRef = useRef(createRequestId());
 
   const numericAmount = parseFloat(amountInput) || 0;
-  const isAmountValid =
-    numericAmount > 0 &&
-    student != null &&
-    numericAmount <= student.flexBalance;
+  const isRequestAmountValid = numericAmount >= 5;
   const isPayAmountValid =
     numericAmount >= 5 &&
     student != null &&
@@ -131,7 +223,7 @@ export function SendPage() {
     setEnteredPin("");
     setPinResetKey((current) => current + 1);
     setSubmitError(null);
-    setStep("confirm");
+    setShowPinAlert(true);
   }
 
   async function handlePay() {
@@ -146,9 +238,11 @@ export function SendPage() {
         amount: numericAmount,
         pin: enteredPin,
         requestId: requestIdRef.current,
+        note,
       });
 
       setCompletedAction("pay");
+      setShowPinAlert(false);
       setResult(response);
       setStep("result");
       await refresh();
@@ -162,17 +256,32 @@ export function SendPage() {
   }
 
   async function handleRequest() {
-    if (!selectedRecipient || !isAmountValid || isSubmitting) return;
+    if (!selectedRecipient || !isRequestAmountValid || isSubmitting) return;
+
+    if (!note.trim()) {
+      setSubmitError("Add a reason before sending the request.");
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError(null);
 
-    window.setTimeout(() => {
+    try {
+      await api.post<CreatePaymentRequestResponse>("/api/transfers/requests", {
+        recipientId: selectedRecipient.id,
+        amount: numericAmount,
+        reason: note,
+        requestKey: requestIdRef.current,
+      });
+
       setCompletedAction("request");
       setResult(null);
-      setIsSubmitting(false);
       setStep("result");
-    }, 1000);
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function resetFlow() {
@@ -183,10 +292,19 @@ export function SendPage() {
     setAmountInput("");
     setNote("");
     setEnteredPin("");
+    setShowPinAlert(false);
     setSubmitError(null);
     setResult(null);
     setCompletedAction(null);
     requestIdRef.current = createRequestId();
+  }
+
+  function cancelTransaction() {
+    setEnteredPin("");
+    setPinResetKey((current) => current + 1);
+    setSubmitError(null);
+    setShowPinAlert(false);
+    navigate("/dashboard", { replace: true });
   }
 
   if (step === "recipient") {
@@ -323,9 +441,13 @@ export function SendPage() {
               <span className="text-2xl text-primary">Flex</span>
             </p>
             {student && numericAmount > student.flexBalance ? (
-              <p className="mt-2 text-xs text-destructive">Insufficient balance</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Not enough balance to pay this amount. You can still request it.
+              </p>
             ) : numericAmount > 0 && numericAmount < 5 ? (
-              <p className="mt-2 text-xs text-muted-foreground">Min. 5 Flex to send</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Min. 5 Flex to send or request
+              </p>
             ) : null}
           </div>
 
@@ -339,6 +461,12 @@ export function SendPage() {
             />
           </div>
 
+          {submitError && !showPinAlert ? (
+            <StateNotice tone="error" className="mb-4">
+              {submitError}
+            </StateNotice>
+          ) : null}
+
           <div className="mt-auto">
             <NumPad
               value={amountInput}
@@ -349,7 +477,7 @@ export function SendPage() {
               <Button
                 variant="outline"
                 onClick={() => void handleRequest()}
-                disabled={!isAmountValid || isSubmitting}
+                disabled={!isRequestAmountValid || isSubmitting}
                 className="w-full rounded-full py-4 text-base font-semibold"
               >
                 {isSubmitting ? (
@@ -367,100 +495,25 @@ export function SendPage() {
                 disabled={!isPayAmountValid || isSubmitting}
                 className="w-full rounded-full py-4 text-base font-semibold"
               >
-                <Send className="h-4 w-4" /> Pay
+                <Send className="h-4 w-4" /> Send
               </Button>
             </div>
           </div>
         </div>
-      </MobileLayout>
-    );
-  }
-
-  if (step === "confirm" && selectedRecipient) {
-    return (
-      <MobileLayout
-        title="Confirm Payment"
-        showNav
-        rightSlot={
-          <button onClick={() => navigate("/dashboard")} className="p-1">
-            <X className="w-5 h-5 text-foreground" />
-          </button>
-        }
-      >
-        <div className="mx-auto flex h-full w-full max-w-2xl flex-1 flex-col px-4 pt-6 pb-4 sm:px-6 lg:px-8">
-          <PageIntro
-            eyebrow="Step 3"
-            title="Confirm payment"
-            description="Review the transfer details, then enter your PIN to finish sending."
+        {showPinAlert ? (
+          <PinConfirmationAlert
+            amountInput={amountInput}
+            enteredPin={enteredPin}
+            isSubmitting={isSubmitting}
+            note={note}
+            onCancel={cancelTransaction}
+            onConfirm={() => void handlePay()}
+            onPinComplete={setEnteredPin}
+            pinResetKey={pinResetKey}
+            recipient={selectedRecipient}
+            submitError={submitError}
           />
-
-          <div className="mb-6 mt-2 flex flex-col items-center gap-2">
-            <div className="relative">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground">
-                {getInitials(
-                  selectedRecipient.firstName,
-                  selectedRecipient.lastName,
-                )}
-              </div>
-              <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary">
-                <Check className="h-3 w-3 text-primary-foreground" />
-              </div>
-            </div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Paying
-            </p>
-            <p className="text-lg font-bold text-foreground">
-              {selectedRecipient.firstName} {selectedRecipient.lastName}
-            </p>
-          </div>
-
-          <SurfaceCard className="mb-4 text-center">
-            <p className="text-4xl font-bold text-foreground">
-              ${amountInput} <span className="text-xl text-primary">Flex</span>
-            </p>
-            {note && (
-              <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-secondary/50 px-3 py-1">
-                <span className="text-xs text-foreground">{note}</span>
-              </div>
-            )}
-          </SurfaceCard>
-
-          <SurfaceCard className="flex-1">
-            <div className="flex h-full flex-col items-center justify-center gap-3">
-              <p className="text-center text-xs text-muted-foreground">
-                Enter your 4-digit PIN to confirm
-              </p>
-              <PinInput
-                key={pinResetKey}
-                onComplete={(pin) => setEnteredPin(pin)}
-              />
-              {submitError && (
-                <StateNotice tone="error" className="w-full max-w-sm text-center">
-                  {submitError}
-                </StateNotice>
-              )}
-            </div>
-          </SurfaceCard>
-
-          <div className="mt-auto pt-4">
-            <Button
-              onClick={() => void handlePay()}
-              disabled={enteredPin.length !== 4 || isSubmitting}
-              className="w-full rounded-full py-6 text-base font-semibold"
-            >
-              {isSubmitting ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Sending...
-                </span>
-              ) : (
-                "Pay now"
-              )}
-            </Button>
-            <p className="mt-2 text-center text-[10px] text-muted-foreground">
-              By sending, you agree to Flexed terms of use
-            </p>
-          </div>
-        </div>
+        ) : null}
       </MobileLayout>
     );
   }
@@ -538,7 +591,7 @@ export function SendPage() {
               <div className="mt-1 flex items-center gap-1.5">
                 <div className="h-2 w-2 rounded-full bg-primary" />
                 <p className="text-sm font-semibold text-foreground">
-                  {isPay ? "Completed" : "Notification sent"}
+                  {isPay ? "Completed" : "Request sent"}
                 </p>
               </div>
             </SurfaceCard>
