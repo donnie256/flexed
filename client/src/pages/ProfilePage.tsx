@@ -101,9 +101,9 @@ export function ProfilePage() {
 
         {/* Logout */}
         <Button
-          variant="outline"
+          variant="destructive"
           onClick={() => void handleLogout()}
-          className="w-full rounded-xl gap-2 text-destructive border-destructive/30 hover:bg-destructive/10 press-scale"
+          className="w-full rounded-xl gap-2 press-scale"
         >
           <LogOut className="w-4 h-4" /> Log Out
         </Button>
