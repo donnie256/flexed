@@ -7,6 +7,7 @@ out/
 
 # build output
 build/
+dist/
 coverage/
 
 # environment files
@@ -29,3 +30,4 @@ pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 .vercel/
+frontend-ui-temp/

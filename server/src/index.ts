@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import { authRouter } from "./routes/auth";
 import { onboardingRouter } from "./routes/onboarding";
+import { profileRouter } from "./routes/profile";
 import { schoolsRouter } from "./routes/schools";
 import { transfersRouter } from "./routes/transfers";
 
@@ -34,6 +35,7 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRouter);
 app.use("/api/onboarding", onboardingRouter);
+app.use("/api/profile", profileRouter);
 app.use("/api/schools", schoolsRouter);
 app.use("/api/transfers", transfersRouter);
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
+import { Button } from "./ui/Button";
 
 type SchoolOption = {
   domainExample: string;
@@ -21,12 +22,14 @@ export function LoginForm({ schools }: LoginFormProps) {
   const [selectedSchoolName, setSelectedSchoolName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const selectedSchool = useMemo(
+    () => schools.find((school) => school.name === selectedSchoolName) ?? null,
+    [schools, selectedSchoolName],
+  );
+
   const emailPlaceholder = useMemo(() => {
-    return (
-      schools.find((school) => school.name === selectedSchoolName)
-        ?.domainExample ?? "name@school.edu"
-    );
-  }, [schools, selectedSchoolName]);
+    return selectedSchool?.domainExample ?? "name@school.edu";
+  }, [selectedSchool]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +48,6 @@ export function LoginForm({ schools }: LoginFormProps) {
       navigate(result.redirectTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        // Server returned redirectTo in the error body
         try {
           const body = JSON.parse(err.message) as { redirectTo?: string };
 
@@ -65,57 +67,58 @@ export function LoginForm({ schools }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <label
-          htmlFor="schoolName"
-          className="block text-sm font-medium text-slate-900"
-        >
-          School
-        </label>
-        <input
-          id="schoolName"
-          name="schoolName"
-          type="text"
-          list="us-schools"
-          value={selectedSchoolName}
-          onChange={(event) => setSelectedSchoolName(event.target.value)}
-          placeholder="Start typing your school"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          required
-        />
-        <datalist id="us-schools">
-          {schools.map((school) => (
-            <option key={school.name} value={school.name} />
-          ))}
-        </datalist>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="schoolName"
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          >
+            School
+          </label>
+          <input
+            id="schoolName"
+            name="schoolName"
+            type="text"
+            list="us-schools"
+            value={selectedSchoolName}
+            onChange={(event) => setSelectedSchoolName(event.target.value)}
+            placeholder="Start typing your school name"
+            className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            required
+          />
+          <datalist id="us-schools">
+            {schools.map((school) => (
+              <option key={school.name} value={school.name} />
+            ))}
+          </datalist>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="email"
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          >
+            School Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder={emailPlaceholder}
+            className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            required
+          />
+        </div>
       </div>
 
-      <div className="space-y-2">
-        <label
-          htmlFor="email"
-          className="block text-sm font-medium text-slate-900"
-        >
-          School Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder={emailPlaceholder}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          required
-        />
-      </div>
-
-      <button
+      <Button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex items-center justify-center rounded-md bg-slate-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="w-full rounded-full py-4 text-base font-semibold"
       >
         {isSubmitting ? "Continuing..." : "Continue"}
-      </button>
+      </Button>
     </form>
   );
 }

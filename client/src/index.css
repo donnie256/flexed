@@ -1,37 +1,181 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #020617;
-  --surface: #ffffff;
-  --muted: #475569;
-  --border: #e2e8f0;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans:
-    "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono:
-    "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", monospace;
+  /* Background / surface */
+  --color-background: hsl(47 52% 80%);
+  --color-foreground: hsl(150 10% 15%);
+
+  /* Card */
+  --color-card: hsl(30 80% 90%);
+  --color-card-foreground: hsl(150 10% 15%);
+
+  /* Primary — muted sage green */
+  --color-primary: hsl(99 24% 60%);
+  --color-primary-foreground: hsl(0 0% 100%);
+
+  /* Secondary — soft yellow-green */
+  --color-secondary: hsl(72 30% 70%);
+  --color-secondary-foreground: hsl(150 10% 15%);
+
+  /* Muted */
+  --color-muted: hsl(47 52% 85%);
+  --color-muted-foreground: hsl(150 10% 35%);
+
+  /* Accent */
+  --color-accent: hsl(30 80% 90%);
+  --color-accent-foreground: hsl(150 10% 15%);
+
+  /* Destructive */
+  --color-destructive: hsl(0 72% 51%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+
+  /* Border / input */
+  --color-border: hsl(99 24% 50%);
+  --color-input: hsl(99 24% 50%);
+  --color-ring: hsl(99 24% 60%);
+
+  /* Typography */
+  --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial,
+    sans-serif;
+
+  /* Animations */
+  --animate-shimmer: shimmer 1.5s infinite;
+  --animate-bounce-in: bounce-in 0.6s ease-out;
+  --animate-fade-in-up: fade-in-up 0.4s ease-out;
+  --animate-fade-in: fade-in 0.3s ease-out;
+  --animate-scale-up: scale-up 0.5s ease-out;
+  --animate-slide-up: slide-up 0.3s ease-out forwards;
+  --animate-spin: spin 1s linear infinite;
 }
 
-* {
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bounce-in {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-up {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@layer utilities {
+  .press-scale {
+    transition-property: transform;
+    transition-duration: 100ms;
+  }
+  .press-scale:active {
+    transform: scale(0.95);
+  }
+
+  .shimmer-bg {
+    position: relative;
+    overflow: hidden;
+  }
+  .shimmer-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.3),
+      transparent
+    );
+    animation: shimmer 1.5s infinite;
+  }
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html {
-  background: var(--background);
+html,
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
 }
 
 body {
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at top, rgba(148, 163, 184, 0.16), transparent 38%),
-    var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 a {

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { MobileLayout } from "../components/layout/MobileLayout";
 import { LoginForm } from "../components/LoginForm";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
+import { PageIntro } from "../components/ui/PageIntro";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { api } from "../lib/api";
 
 type SchoolOption = {
@@ -9,29 +13,34 @@ type SchoolOption = {
 
 export function LoginPage() {
   const [schools, setSchools] = useState<SchoolOption[]>([]);
+  const [schoolsLoading, setSchoolsLoading] = useState(true);
 
   useEffect(() => {
     api
       .get<{ schools: SchoolOption[] }>("/api/schools/us")
       .then((data) => setSchools(data.schools))
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => setSchoolsLoading(false));
   }, []);
 
-  return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-12">
-      <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold text-slate-950">
-            FLEXED Login
-          </h1>
-          <p className="text-sm text-slate-600">
-            Start typing to select a US college from the Hipo dataset, then
-            enter your university email to start the demo auth flow.
-          </p>
-        </div>
+  if (schoolsLoading) {
+    return <LoadingScreen variant="form" />;
+  }
 
-        <LoginForm schools={schools} />
-      </section>
-    </main>
+  return (
+    <MobileLayout>
+      <div className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full max-w-lg items-center px-4 pb-6 pt-8 sm:px-6">
+        <SurfaceCard className="w-full space-y-5 p-5 sm:p-6">
+          <PageIntro
+            eyebrow="Welcome"
+            title="Sign in to FLEXED"
+          />
+
+          <div className="h-px bg-border/30" />
+
+          <LoginForm schools={schools} />
+        </SurfaceCard>
+      </div>
+    </MobileLayout>
   );
 }

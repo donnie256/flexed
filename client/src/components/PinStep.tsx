@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { Button } from "./ui/Button";
 
 type PinStepProps = {
   onComplete: (pin: string) => void;
@@ -29,7 +30,10 @@ export function PinStep({ onComplete }: PinStepProps) {
     (submitted || activeField === "confirmPin" || confirmPin.length > 0) &&
     !confirmIsComplete;
   const showMismatchError =
-    confirmPin.length > 0 && confirmIsComplete && pinIsComplete && pin !== confirmPin;
+    confirmPin.length > 0 &&
+    confirmIsComplete &&
+    pinIsComplete &&
+    pin !== confirmPin;
 
   const isFormValid = pinIsComplete && confirmIsComplete && pinsMatch;
 
@@ -72,15 +76,15 @@ export function PinStep({ onComplete }: PinStepProps) {
 
   return (
     <form
-      className="space-y-6"
+      className="flex flex-col gap-5"
       onSubmit={handleSubmit}
       noValidate
       aria-describedby="pin-step-guidance"
     >
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1.5">
         <label
           htmlFor={pinInputId}
-          className="text-sm font-semibold tracking-[0.08em] text-[#5f6f52] uppercase"
+          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
           Create PIN
         </label>
@@ -97,26 +101,28 @@ export function PinStep({ onComplete }: PinStepProps) {
           onFocus={() => setActiveField("pin")}
           onBlur={() => setActiveField(null)}
           onPaste={preventPaste}
-          className="w-full rounded-2xl border border-[#c3cc9b] bg-[#f8f7ef] px-4 py-3 text-lg tracking-[0.35em] text-[#4b5d42] outline-none transition placeholder:text-[#a0ab7d] focus:border-[#9ab17a] focus:ring-2 focus:ring-[#9ab17a]/35"
           placeholder="0000"
+          className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-lg tracking-[0.35em] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           aria-invalid={showPinLengthError ? "true" : "false"}
-          aria-describedby={showPinLengthError ? `${pinInputId}-error` : undefined}
+          aria-describedby={
+            showPinLengthError ? `${pinInputId}-error` : "pin-step-guidance"
+          }
         />
         {showPinLengthError ? (
-          <p id={`${pinInputId}-error`} className="text-sm text-[#aa6c39]">
+          <p id={`${pinInputId}-error`} className="text-xs text-destructive">
             PIN must be 4 digits
           </p>
         ) : (
-          <p id="pin-step-guidance" className="text-sm text-[#6f7f60]">
+          <p id="pin-step-guidance" className="text-xs text-muted-foreground">
             Enter a 4-digit PIN to secure future transactions.
           </p>
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1.5">
         <label
           htmlFor={confirmInputId}
-          className="text-sm font-semibold tracking-[0.08em] text-[#5f6f52] uppercase"
+          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
           Confirm PIN
         </label>
@@ -136,9 +142,11 @@ export function PinStep({ onComplete }: PinStepProps) {
           onFocus={() => setActiveField("confirmPin")}
           onBlur={() => setActiveField(null)}
           onPaste={preventPaste}
-          className="w-full rounded-2xl border border-[#c3cc9b] bg-[#f8f7ef] px-4 py-3 text-lg tracking-[0.35em] text-[#4b5d42] outline-none transition placeholder:text-[#a0ab7d] focus:border-[#9ab17a] focus:ring-2 focus:ring-[#9ab17a]/35"
           placeholder="0000"
-          aria-invalid={showConfirmLengthError || showMismatchError ? "true" : "false"}
+          className="w-full rounded-xl border border-border bg-background/60 px-4 py-3 text-lg tracking-[0.35em] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          aria-invalid={
+            showConfirmLengthError || showMismatchError ? "true" : "false"
+          }
           aria-describedby={
             showMismatchError
               ? `${confirmInputId}-mismatch`
@@ -148,27 +156,27 @@ export function PinStep({ onComplete }: PinStepProps) {
           }
         />
         {showMismatchError ? (
-          <p id={`${confirmInputId}-mismatch`} className="text-sm text-[#aa6c39]">
+          <p id={`${confirmInputId}-mismatch`} className="text-xs text-destructive">
             PINs do not match
           </p>
         ) : showConfirmLengthError ? (
-          <p id={`${confirmInputId}-error`} className="text-sm text-[#aa6c39]">
+          <p id={`${confirmInputId}-error`} className="text-xs text-destructive">
             PIN must be 4 digits
           </p>
         ) : (
-          <p className="text-sm text-[#6f7f60]">
+          <p className="text-xs text-muted-foreground">
             Re-enter the same 4 digits to continue.
           </p>
         )}
       </div>
 
-      <button
+      <Button
         type="submit"
         disabled={!isFormValid}
-        className="inline-flex w-full items-center justify-center rounded-full bg-[#5f6f52] px-5 py-3 text-sm font-semibold tracking-[0.08em] text-[#fbe8ce] uppercase transition hover:bg-[#4f5e45] disabled:cursor-not-allowed disabled:bg-[#c3cc9b] disabled:text-[#6f7f60]"
+        className="w-full rounded-full py-4 text-base font-semibold"
       >
         Continue
-      </button>
+      </Button>
     </form>
   );
 }

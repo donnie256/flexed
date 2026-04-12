@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DuoClient } from "../components/DuoClient";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
+import { MobileLayout } from "../components/layout/MobileLayout";
+import { PageIntro } from "../components/ui/PageIntro";
 import { api, ApiError } from "../lib/api";
 
 type PendingDuoState = {
@@ -22,7 +25,6 @@ export function DuoPage() {
       .get<PendingDuoState>("/api/auth/duo/pending")
       .then((data) => setState({ status: "ready", data }))
       .catch((err) => {
-        // If the server returns a redirectTo (e.g. invalid pending duo), use it.
         if (err instanceof ApiError) {
           try {
             const body = JSON.parse(err.message) as { redirectTo?: string };
@@ -41,19 +43,26 @@ export function DuoPage() {
   }, [navigate]);
 
   if (state.status === "loading") {
-    return null;
+    return <LoadingScreen variant="content" />;
   }
 
   if (state.status === "error") {
-    return null;
+    return <LoadingScreen variant="content" />;
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-12">
-      <DuoClient
-        approvalDelayMs={state.data.approvalDelayMs}
-        code={state.data.code}
-      />
-    </main>
+    <MobileLayout>
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 pb-6 pt-8 sm:px-6">
+        <PageIntro
+          eyebrow="Authentication"
+          title="Verify your identity"
+          description="Check your device for a Duo push notification. You'll be redirected once verified."
+        />
+        <DuoClient
+          approvalDelayMs={state.data.approvalDelayMs}
+          code={state.data.code}
+        />
+      </div>
+    </MobileLayout>
   );
 }

@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
 import { PinStep } from "../components/PinStep";
 import { SendingLimitStep } from "../components/SendingLimitStep";
+import { MobileLayout } from "../components/layout/MobileLayout";
+import { OnboardingSkeleton } from "../components/ui/OnboardingSkeleton";
+import { PageIntro } from "../components/ui/PageIntro";
+import { StateNotice } from "../components/ui/StateNotice";
+import { SurfaceCard } from "../components/ui/SurfaceCard";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
-  const { refresh } = useAuth();
+  const { refresh, student } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [sendingLimit, setSendingLimit] = useState<number | null>(null);
   const [isComplete, setIsComplete] = useState(false);
@@ -25,7 +31,7 @@ export function OnboardingPage() {
       setPinError(null);
       setCurrentStep(2);
     } catch {
-      setPinError("Failed to save PIN.");
+      setPinError("Failed to save PIN. Please try again.");
     } finally {
       setIsPending(false);
     }
@@ -40,93 +46,76 @@ export function OnboardingPage() {
       setSendingLimit(limit);
       setIsComplete(true);
 
-      // Refresh auth state so the router's RequireSession guard sees
-      // onboardingCompleted = true, then navigate to dashboard.
       await refresh();
       navigate("/dashboard", { replace: true });
     } catch {
-      setLimitError("Failed to save onboarding details.");
+      setLimitError("Failed to save onboarding details. Please try again.");
     } finally {
       setIsPending(false);
     }
   }
 
+  const eyebrow = isComplete ? "Complete" : `Step ${currentStep} of 2`;
+
+  const title = isComplete
+    ? "Security setup complete"
+    : currentStep === 1
+      ? "Create your transaction PIN"
+      : "Set your sending limit";
+
+  const description = isComplete
+    ? sendingLimit !== null
+      ? `Your security setup is in place, including a daily sending limit of $${sendingLimit}.`
+      : "Your PIN is set. You can configure a sending limit anytime in settings."
+    : currentStep === 1
+      ? "Choose a 4-digit PIN you'll use to approve transfers and sensitive account actions."
+      : "Set a daily sending cap now, or skip and change it later.";
+
+  if (isPending) {
+    return <OnboardingSkeleton />;
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,rgba(228,223,181,0.52),transparent_40%),linear-gradient(180deg,#f8f4ea_0%,#edf0dd_100%)] px-6 py-16">
-      <section className="w-full max-w-xl rounded-4xl border border-[#c3cc9b] bg-[#fffdf7]/95 p-8 shadow-[0_22px_60px_rgba(95,111,82,0.14)] backdrop-blur sm:p-10">
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <div className="space-y-3">
-              <span className="inline-flex rounded-full border border-[#c3cc9b] bg-[#fbe8ce] px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-[#5f6f52]">
-                {isComplete ? "Onboarding complete" : `Step ${currentStep} of 2`}
-              </span>
+    <MobileLayout>
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pb-6 pt-4 sm:px-6">
+        <PageIntro eyebrow={eyebrow} title={title} description={description} />
 
-              {!isComplete && currentStep === 1 ? (
-                <>
-                  <h1 className="text-3xl font-semibold tracking-tight text-[#3f4c36] sm:text-4xl">
-                    Create your transaction PIN
-                  </h1>
-                  <p className="text-base leading-7 text-[#6f7f60]">
-                    Choose a 4-digit PIN you&apos;ll use to approve transfers
-                    and sensitive account actions.
-                  </p>
-                </>
-              ) : currentStep === 2 ? (
-                <>
-                  <h1 className="text-3xl font-semibold tracking-tight text-[#3f4c36] sm:text-4xl">
-                    Set your sending limit
-                  </h1>
-                  <p className="text-base leading-7 text-[#6f7f60]">
-                    Define how much can be sent in a day so your account stays
-                    secure and predictable.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h1 className="text-3xl font-semibold tracking-tight text-[#3f4c36] sm:text-4xl">
-                    Security setup complete
-                  </h1>
-                  <p className="text-base leading-7 text-[#6f7f60]">
-                    {sendingLimit !== null
-                      ? `Your security setup is in place, including a daily sending limit of $${sendingLimit}.`
-                      : "Your PIN is set. You can configure a sending limit anytime in settings."}
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-
+        <SurfaceCard>
           {!isComplete && currentStep === 1 ? (
             <>
-              <PinStep onComplete={handlePinComplete} />
-              {pinError ? (
-                <p className="text-sm text-[#aa6c39]">{pinError}</p>
-              ) : null}
+              <PinStep onComplete={(pin) => void handlePinComplete(pin)} />
+              {pinError && (
+                <StateNotice tone="error" className="mt-4">
+                  {pinError}
+                </StateNotice>
+              )}
             </>
           ) : !isComplete && currentStep === 2 ? (
             <>
               <SendingLimitStep
-                onBack={() => setCurrentStep(1)}
-                onComplete={completeFlow}
-                onSkip={() => completeFlow(null)}
+                currentBalance={student?.flexBalance ?? null}
+                onComplete={(limit) => void completeFlow(limit)}
+                onSkip={() => void completeFlow(null)}
               />
-              {limitError ? (
-                <p className="text-sm text-[#aa6c39]">{limitError}</p>
-              ) : null}
+              {limitError && (
+                <StateNotice tone="error" className="mt-4">
+                  {limitError}
+                </StateNotice>
+              )}
             </>
           ) : (
-            <div className="rounded-3xl border border-[#c3cc9b] bg-[#e4dfb5] px-5 py-4 text-sm leading-6 text-[#4b5d42]">
-              PIN and sending limit secured for this onboarding session.
+            <div className="flex flex-col items-center gap-4 py-4 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <Check className="h-8 w-8 text-primary" />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                PIN and spending limit secured.
+              </p>
             </div>
           )}
 
-          {isPending ? (
-            <p className="text-sm text-[#6f7f60]">
-              Saving your onboarding setup...
-            </p>
-          ) : null}
-        </div>
-      </section>
-    </main>
+        </SurfaceCard>
+      </div>
+    </MobileLayout>
   );
 }

@@ -1,11 +1,18 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
+import { ActivityPage } from "../pages/ActivityPage";
 import { AuthErrorPage } from "../pages/AuthErrorPage";
+import { ChangePinPage } from "../pages/ChangePinPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { DuoPage } from "../pages/DuoPage";
+import { InsightsPage } from "../pages/InsightsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { OnboardingPage } from "../pages/OnboardingPage";
+import { ProfilePage } from "../pages/ProfilePage";
+import { RequestPage } from "../pages/RequestPage";
 import { SendPage } from "../pages/SendPage";
+import { SpendingLimitPage } from "../pages/SpendingLimitPage";
 
 // ---------------------------------------------------------------------------
 // Route guards
@@ -19,7 +26,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {
@@ -41,7 +48,7 @@ function RedirectIfAuthed({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (student) {
@@ -64,7 +71,7 @@ function RequireSession({ children }: { children: React.ReactNode }) {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {
@@ -86,7 +93,7 @@ function RootRedirect() {
   const { loading, student } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingScreen />;
   }
 
   if (!student) {
@@ -138,6 +145,15 @@ export function AppRouter() {
       />
 
       <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <DashboardPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
         path="/send"
         element={
           <RequireAuth>
@@ -147,10 +163,55 @@ export function AppRouter() {
       />
 
       <Route
-        path="/dashboard"
+        path="/request"
         element={
           <RequireAuth>
-            <DashboardPage />
+            <SendPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/activity"
+        element={
+          <RequireAuth>
+            <ActivityPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <ProfilePage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/insights"
+        element={
+          <RequireAuth>
+            <InsightsPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/change-pin"
+        element={
+          <RequireAuth>
+            <ChangePinPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/spending-limit"
+        element={
+          <RequireAuth>
+            <SpendingLimitPage />
           </RequireAuth>
         }
       />
