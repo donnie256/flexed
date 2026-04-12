@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  schoolName          String    @map("school_name")
+  firstName           String    @map("first_name")
+  lastName            String    @map("last_name")
+  mealPlanType        String    @map("meal_plan_type")
+  flexBalance         Decimal   @map("flex_balance") @db.Decimal(10, 2)
+  duoEnabled          Boolean   @default(true) @map("duo_enabled")
+  status              String
+  onboardingCompleted Boolean   @default(false) @map("onboarding_completed")
+  pinHash             String?   @map("pin_hash")
+  sendingLimit        Decimal?  @map("sending_limit") @db.Decimal(10, 2)
+  createdAt           DateTime  @default(now()) @map("created_at")
+  sessions            Session[]
+
+  @@index([schoolName])
+  @@map("students")
+}
+
+model Session {
+  id               String   @id @default(cuid())
+  studentId        String   @map("student_id")
+  sessionTokenHash String   @unique @map("session_token_hash")
+  expiresAt        DateTime @map("expires_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@map("sessions")
+}
