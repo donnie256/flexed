@@ -1,6 +1,6 @@
 import { cn } from "../../lib/utils";
 
-type ButtonVariant = "default" | "outline" | "ghost";
+type ButtonVariant = "default" | "outline" | "ghost" | "destructive";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -22,6 +22,8 @@ export function Button({
           "border border-border bg-transparent text-foreground hover:bg-secondary/50",
         variant === "ghost" &&
           "bg-transparent text-foreground hover:bg-secondary/50",
+        variant === "destructive" &&
+          "bg-destructive text-destructive-foreground hover:opacity-90",
         className,
       )}
       {...props}

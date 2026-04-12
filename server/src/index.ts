@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -54,6 +55,18 @@ app.use("/api/requests", requestsRouter);
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
+
+// ---------------------------------------------------------------------------
+// Static frontend (production only)
+// ---------------------------------------------------------------------------
+
+if (process.env.NODE_ENV === "production") {
+  const clientDist = path.join(__dirname, "../../client/dist");
+  app.use(express.static(clientDist));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Global error handler

@@ -6,6 +6,23 @@ export function getInitials(firstName: string, lastName: string) {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 }
 
+export function formatExpiry(isoString: string): string {
+  const date = new Date(isoString);
+  const now = new Date();
+  const diffMs = date.getTime() - now.getTime();
+
+  if (diffMs <= 0) return "Expired";
+
+  const diffMin = Math.floor(diffMs / 1000 / 60);
+  const diffHr = Math.floor(diffMin / 60);
+  const diffDay = Math.floor(diffHr / 24);
+
+  if (diffMin < 1) return "Expiring soon";
+  if (diffHr < 1) return `${diffMin}m left`;
+  if (diffDay < 1) return `${diffHr}h left`;
+  return `${diffDay}d left`;
+}
+
 export function formatRelativeTime(isoString: string): string {
   const date = new Date(isoString);
   const now = new Date();
