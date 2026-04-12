@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 type DuoClientProps = {
   approvalDelayMs: number;
@@ -25,6 +26,7 @@ async function postJson(url: string): Promise<Response> {
 
 export function DuoClient({ approvalDelayMs, code }: DuoClientProps) {
   const navigate = useNavigate();
+  const { refresh } = useAuth();
   const [uiState, setUiState] = useState<UiState>("pending");
   const finalizingRef = useRef(false);
 
@@ -46,6 +48,7 @@ export function DuoClient({ approvalDelayMs, code }: DuoClientProps) {
           return;
         }
 
+        await refresh();
         navigate(payload.redirectTo, { replace: true });
       })();
     }, approvalDelayMs);
@@ -53,7 +56,7 @@ export function DuoClient({ approvalDelayMs, code }: DuoClientProps) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [approvalDelayMs, navigate]);
+  }, [approvalDelayMs, navigate, refresh]);
 
   return (
     <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
