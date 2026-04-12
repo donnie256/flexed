@@ -5,6 +5,7 @@ import cors from "cors";
 import { authRouter } from "./routes/auth";
 import { onboardingRouter } from "./routes/onboarding";
 import { schoolsRouter } from "./routes/schools";
+import { transfersRouter } from "./routes/transfers";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRouter);
 app.use("/api/onboarding", onboardingRouter);
 app.use("/api/schools", schoolsRouter);
+app.use("/api/transfers", transfersRouter);
 
 // ---------------------------------------------------------------------------
 // Health check
